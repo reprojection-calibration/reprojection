@@ -24,8 +24,6 @@ void SqlTransaction::Commit() {
 
 SqlTransaction::~SqlTransaction() noexcept {
     if (not committed_) {
-        // NOTE(Jack): Rollback must not throw from the destructor,
-        // particularly during exception unwinding.
         sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr);
     }
 }

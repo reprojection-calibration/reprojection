@@ -46,7 +46,7 @@ AssetId GetOrCreateAsset(sqlite3* db, AssetType type, Name const& name);
 
 WorkflowId GetOrCreateWorkflow(sqlite3* db, WorkflowType type, std::vector<AssetId> const& assets);
 
-void WorkflowAssetsInsert(sqlite3* db, WorkflowId workflow_id, std::vector<AssetId> const& asset_ids);
+void WorkflowAssetsReplace(sqlite3* db, WorkflowId workflow_id, std::vector<AssetId> const& asset_ids);
 
 void WorkflowStepUpsert(sqlite3* db, WorkflowId workflow_id, StepId step_id, StepType step_type,
                         std::vector<AssetId> const& asset_ids);

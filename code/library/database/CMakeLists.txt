@@ -55,6 +55,7 @@ set(SQL_FILES
         target_info_insert.sql
         target_info_select.sql
         target_info_table.sql
+        workflow_assets_delete.sql
         workflow_assets_insert.sql
         workflow_assets_table.sql
         workflow_steps_table.sql

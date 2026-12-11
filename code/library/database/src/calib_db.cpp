@@ -105,18 +105,36 @@ WorkflowId GetOrCreateWorkflow(sqlite3* const db, WorkflowType const type, std::
 
     // NOTE(Jack): This is a unique component of the workflow creation that we do not find in the step or asset
     // "GetOrCreate" methods.
-    WorkflowAssetsInsert(db, id, assets);
+    WorkflowAssetsReplace(db, id, assets);
 
     return id;
 }
 
-void WorkflowAssetsInsert(sqlite3* const db, WorkflowId const workflow_id, std::vector<AssetId> const& asset_ids) {
-    auto const binder{[workflow_id](sqlite3_stmt* const stmt, auto const& asset_id) {
-        Bind(stmt, 1, workflow_id.value);
-        Bind(stmt, 2, asset_id.value);
-    }};
+void WorkflowAssetsReplace(sqlite3* const db, WorkflowId const workflow_id, std::vector<AssetId> const& asset_ids) {
+    // WARN(Jack): Because sqlite does not allow transactions inside transactions we have to handroll the loop
+    // workflow_assets_insert loop below instead of using the batch execute function. That is because we want the
+    // workflow_assets_delete and then the new insertion to be one atomic transaction.
+    SqlTransaction transaction{db};
 
-    BatchExecuteStatement(sql_statements::workflow_assets_insert, asset_ids, binder, db);
+    ExecuteStatement(
+        sql_statements::workflow_assets_delete,
+        [workflow_id](sqlite3_stmt* const stmt) { Bind(stmt, 1, workflow_id.value); }, db);
+
+    // TODO(Jack): It is important to note that exactly here the order of the asset_id vector becomes the index of the
+    // asset. It does not require a "fix" necessarily but this sort of implicit behavior is something we need to keep
+    // our eye on!
+    for (auto const& [index, asset_id] : asset_ids | std::views::enumerate) {
+        ExecuteStatement(
+            sql_statements::workflow_assets_insert,
+            [&](sqlite3_stmt* const stmt) {
+                Bind(stmt, 1, workflow_id.value);
+                Bind(stmt, 2, asset_id.value);
+                Bind(stmt, 3, index);
+            },
+            db);
+    }
+
+    transaction.Commit();
 }
 
 void WorkflowStepUpsert(sqlite3* const db, WorkflowId const workflow_id, StepId const step_id, StepType const step_type,
