@@ -63,14 +63,16 @@ VisualInertialOpt::VisualInertialOpt(AssetId const imu_id, StepId const imu_data
 }
 
 Hash VisualInertialOpt::CacheKey() const {
-    Hash const initial_hash{hashing::HashArgs(imu_data_, spline_->ControlPoints(), spline_->GetTimeHandler().t0_ns_,
-                                              spline_->GetTimeHandler().delta_t_ns_, extrinsic_imu_rig_, gravity_)};
+    Hash const initial_hash{hashing::HashArgs(imu_id_.value, imu_data_id_.value, cam0_id_.value, imu_data_, spline_->ControlPoints(),
+                                              spline_->GetTimeHandler().t0_ns_, spline_->GetTimeHandler().delta_t_ns_,
+                                              extrinsic_imu_rig_, gravity_)};
 
     // TODO(Jack): Logic copy and pasted from stereo opt step.
     // TODO(Jack): If we end up keeping the CameraProblemInput type we should add a serialize function for it directly!
-    return std::ranges::fold_left(ba_input_, initial_hash, [](Hash const& hash, auto const& camera) {
-        return hashing::HashArgs(hash, camera.camera_info, camera.intrinsic, camera.targets, camera.extrinsic,
-                                 camera.optimize_intrinsic, camera.optimize_extrinsic);
+    return std::ranges::fold_left(ba_input_, initial_hash, [this](Hash const& hash, auto const& camera) {
+        return hashing::HashArgs(hash, camera.camera_id.value, cam_target_ids_.at(camera.camera_id).value, camera.camera_info,
+                                 camera.intrinsic, camera.targets, camera.extrinsic, camera.optimize_intrinsic,
+                                 camera.optimize_extrinsic);
     });
 }
 

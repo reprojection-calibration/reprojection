@@ -29,7 +29,8 @@ VisualInertialInit::VisualInertialInit(AssetId const imu_id, StepId const imu_da
       num_threads_{num_threads} {}
 
 Hash VisualInertialInit::CacheKey() const {
-    return hashing::HashArgs(imu_data_, spline_->ControlPoints(), spline_->GetTimeHandler().t0_ns_,
+    return hashing::HashArgs(imu_id_.value, cam_id_.value, imu_data_id_.value, imu_data_,
+                             spline_->ControlPoints(), spline_->GetTimeHandler().t0_ns_,
                              spline_->GetTimeHandler().delta_t_ns_);
 }
 

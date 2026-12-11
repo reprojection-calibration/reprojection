@@ -70,7 +70,7 @@ TEST_F(StereoRigOptFixture, TestStereoRigOptStep) {
     EXPECT_EQ(step.Type(), StepType::StereoRigOpt);
     std::vector const gt_assets{cam0_, context_.assets.cameras.back().id};
     EXPECT_EQ(step.Assets(), gt_assets);
-    EXPECT_EQ(step.CacheKey().value, "e2dce0022f9fc213b45a9b5cbeccf9f63892de59b0f224ce02c8c40fa7670830");
+    EXPECT_EQ(step.CacheKey().value, "79fc343d8c38fdad20854e89986c57400ef7e60e245201cdc45e6891c1438c75");
 
     StepId const step_id{database::GetOrCreateStep(db_.get(), StepType::StereoRigOpt, "").first};
     EXPECT_NO_THROW(step.Execute(step_id, db_));

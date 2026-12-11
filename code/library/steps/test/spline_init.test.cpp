@@ -39,7 +39,7 @@ TEST_F(SplineInitFixture, TestSplineInitStep) {
     steps::SplineInit const step{cam_, db_};
     EXPECT_EQ(step.Type(), StepType::SplineInit);
     EXPECT_EQ(step.Assets(), std::vector{cam_.asset_id});
-    EXPECT_EQ(step.CacheKey().value, "46d20a41437bc2c70b8497e5d0cebef0fcfb8bed7854b6e4ac1f1664ef006d02");
+    EXPECT_EQ(step.CacheKey().value, "603ce6b9c511cb588c0f15123003a67dec07f2f9cb6e92b61ceda50445d03376");
 
     auto const [step_id, _]{database::GetOrCreateStep(db_.get(), StepType::SplineInit, "")};
     EXPECT_NO_THROW(step.Execute(step_id, db_));

@@ -63,7 +63,7 @@ TEST_F(ImuSamplerFixture, TestImuDataLoadingStep) {
 
     EXPECT_EQ(step.Type(), StepType::ImuDataLoading);
     EXPECT_EQ(step.Assets(), std::vector{imu_id_});
-    EXPECT_EQ(step.CacheKey().value, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    EXPECT_EQ(step.CacheKey().value, "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a");
 
     // Build the actual database step id and execute the step.
     auto const [step_id, _]{database::GetOrCreateStep(db_.get(), StepType::ImuDataLoading, "")};
