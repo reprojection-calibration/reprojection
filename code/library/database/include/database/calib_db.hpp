@@ -42,7 +42,7 @@ SqlitePtr OpenCalibDb(std::filesystem::path const& db_path, bool create, bool re
 //         possibility to reduce some redundancy, but I am not really sure that it is possible or even needed.
 void AssetGroupInsert(sqlite3* db, std::vector<AssetId> const& asset_ids);
 
-AssetId GetOrCreateAsset(sqlite3* db, AssetType type, size_t index, Name const& name);
+AssetId GetOrCreateAsset(sqlite3* db, AssetType type, Name const& name);
 
 WorkflowId GetOrCreateWorkflow(sqlite3* db, WorkflowType type, std::vector<AssetId> const& assets);
 

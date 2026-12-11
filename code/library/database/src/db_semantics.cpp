@@ -10,28 +10,27 @@
 
 namespace reprojection::database {
 
-std::optional<std::pair<AssetId, Name>> ReadAssetId(sqlite3* const db, AssetType const type, size_t const index) {
-    auto const binder{[type, index](sqlite3_stmt* stmt) {
+std::optional<AssetId> ReadAssetId(sqlite3* const db, AssetType const type, Name const& name) {
+    auto const binder{[type, name](sqlite3_stmt* stmt) {
         Bind(stmt, 1, ToString(type));
-        Bind(stmt, 2, index);
+        Bind(stmt, 2, name.value);
     }};
 
-    std::optional<std::pair<AssetId, Name>> data;
+    std::optional<AssetId> data;
     ExecuteQuery(db, sql_statements::assets_select, binder, [&data](sqlite3_stmt* const stmt) {
         AssetId const asset_id{sqlite3_column_int64(stmt, 0)};
         Name const name{std::string(reinterpret_cast<char const*>(sqlite3_column_text(stmt, 1)))};
 
-        data = std::make_pair(asset_id, name);
+        data = asset_id;
     });
 
     return data;
 }  // LCOV_EXCL_LINE
 
-AssetId InsertAsset(sqlite3* const db, AssetType const type, size_t const index, Name const& name) {
-    auto const binder{[type, index, name](sqlite3_stmt* stmt) {
+AssetId InsertAsset(sqlite3* const db, AssetType const type, Name const& name) {
+    auto const binder{[type,  name](sqlite3_stmt* stmt) {
         Bind(stmt, 1, ToString(type));
-        Bind(stmt, 2, index);
-        Bind(stmt, 3, name.value);
+        Bind(stmt, 2, name.value);
     }};
 
     AssetId data{-1};

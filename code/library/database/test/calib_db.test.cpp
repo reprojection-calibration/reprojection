@@ -22,26 +22,28 @@ TEST(DatabaseCalibDb, TestGetOrCreateAsset) {
     auto db{database::OpenCalibDb(":memory:", true)};
 
     // Repeated insert returns the same id with no problems.
-    AssetId result{database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "/cam0/image_raw")};
+    AssetId result{database::GetOrCreateAsset(db.get(), AssetType::Camera, "/cam0/image_raw")};
     EXPECT_EQ(result, AssetId{1});
-    result = database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "/cam0/image_raw");
+    result = database::GetOrCreateAsset(db.get(), AssetType::Camera, "/cam0/image_raw");
     EXPECT_EQ(result, AssetId{1});
 
-    // Add a second camera at index 1, no problemo.
-    result = database::GetOrCreateAsset(db.get(), AssetType::Camera, 1, "/cam1/image_raw");
+    // Add a second camera, no problemo.
+    result = database::GetOrCreateAsset(db.get(), AssetType::Camera, "/cam1/image_raw");
     EXPECT_EQ(result, AssetId{2});
 
-    // Adding an imu with an already used index is also no problem,
-    result = database::GetOrCreateAsset(db.get(), AssetType::Imu, 0, "/imu0");
+    // Adding an imu with an already used index, also no problemo,
+    result = database::GetOrCreateAsset(db.get(), AssetType::Imu, "/imu0");
     EXPECT_EQ(result, AssetId{3});
 
-    // Trying to insert an asset with a different name at an already existing index is a no-go!
-    EXPECT_THROW(database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "/cam1/image_raw"), std::runtime_error);
+    // Adding a camera with an already existing name but different sensor type - probably shouldn't happen but also no
+    // big deal.
+    result = database::GetOrCreateAsset(db.get(), AssetType::Camera, "/imu0");
+    EXPECT_EQ(result, AssetId{4});
 }
 
 TEST(DatabaseCalibDb, TestGetOrCreateWorkflow) {
     auto db{database::OpenCalibDb(":memory:", true)};
-    AssetId const asset_id_1{database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id_1{database::GetOrCreateAsset(db.get(), AssetType::Camera, "")};
     database::AssetGroupInsert(db.get(), {asset_id_1});
 
     // Repeated insert with matching name and hash is no problem!
@@ -53,7 +55,7 @@ TEST(DatabaseCalibDb, TestGetOrCreateWorkflow) {
     EXPECT_EQ(result, WorkflowId{1});
 
     // Inserting another workflow increments the workflow counter.
-    AssetId const asset_id_2{database::GetOrCreateAsset(db.get(), AssetType::Camera, 1, "")};
+    AssetId const asset_id_2{database::GetOrCreateAsset(db.get(), AssetType::Camera, "")};
     database::AssetGroupInsert(db.get(), {asset_id_1, asset_id_2});
 
     result = database::GetOrCreateWorkflow(db.get(), WorkflowType::CamImu, {asset_id_1, asset_id_2});
@@ -68,19 +70,19 @@ TEST(DatabaseCalibDb, TestGetOrCreateWorkflow) {
 TEST(DatabaseCalibDb, TestAssetWorkflowState) {
     auto db{database::OpenCalibDb(":memory:", true)};
 
-    AssetId cam_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "")};
+    AssetId cam_id{database::GetOrCreateAsset(db.get(), AssetType::Camera,  "")};
     EXPECT_EQ(cam_id, AssetId{1});
-    AssetId const target_id{database::GetOrCreateAsset(db.get(), AssetType::Target, 0, "")};
+    AssetId const target_id{database::GetOrCreateAsset(db.get(), AssetType::Target,  "")};
     EXPECT_EQ(target_id, AssetId{2});
 
-    cam_id = database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "");
+    cam_id = database::GetOrCreateAsset(db.get(), AssetType::Camera,  "");
     EXPECT_EQ(cam_id, AssetId{1});
 }
 
 TEST(DatabaseCalibDb, TestStepWorkflowState) {
     auto db{database::OpenCalibDb(":memory:", true)};
 
-    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera,  "")};
     database::AssetGroupInsert(db.get(), {asset_id});
     auto const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::Cam, {asset_id})};
 
@@ -146,7 +148,7 @@ TEST(DatabaseCalibDb, TestCameraInfo) {
     auto db{database::OpenCalibDb(":memory:", true)};
 
     auto const step{database::GetOrCreateStep(db.get(), StepType::CameraInfo, "")};
-    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera,  "")};
 
     CameraInfo const camera_info{CameraModel::DoubleSphere, {0, 512, 0, 512}};
     EXPECT_NO_THROW(database::CameraInfoInsert(db.get(), step.first, asset_id, camera_info));
@@ -186,7 +188,7 @@ class CalibDbFixture : public ::testing::Test {
 
 TEST_F(CalibDbFixture, TestCameraPoses) {
     // Satisfy foreign key dependencies - a pose depends on a target which depends on an image.
-    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera,  "")};
     StepId const feat_ex_id{database::GetOrCreateStep(db_.get(), StepType::FeatureExtraction, "").first};
     InsertImage(feat_ex_id, asset_id);
     CreateExtractedTargets(feat_ex_id, asset_id);
@@ -204,7 +206,7 @@ TEST(DatabaseCalibDb, TestControlPoints) {
     auto const db{database::OpenCalibDb(":memory:", true)};
 
     StepId const step_id{database::GetOrCreateStep(db.get(), StepType::SplineInit, "").first};
-    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera,  "")};
 
     spline::Matrix2NXd const control_points{spline::Matrix2NXd::Random(6, 3)};
 
@@ -215,7 +217,7 @@ TEST(DatabaseCalibDb, TestControlPoints) {
 }
 
 TEST_F(CalibDbFixture, TestImages) {
-    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera,  "")};
     StepId const step_id{database::GetOrCreateStep(db_.get(), StepType::FeatureExtraction, "").first};
 
     uint64_t const timestamp_ns{0};
@@ -230,7 +232,7 @@ TEST(DatabaseCalibDb, TestImuData) {
     auto const db{database::OpenCalibDb(":memory:", true)};
 
     StepId const imu_data_id{database::GetOrCreateStep(db.get(), StepType::ImuDataLoading, "").first};
-    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Imu, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Imu,  "")};
 
     ImuSamples const imu_data{{0, {{1, 2, 3}, {4, 5, 6}}}, {1, {{1, 2, 3}, {4, 5, 6}}}};
 
@@ -245,7 +247,7 @@ TEST(DatabaseCalibDb, TestImuErrors) {
     auto const db{database::OpenCalibDb(":memory:", true)};
 
     StepId const imu_data_id{database::GetOrCreateStep(db.get(), StepType::ImuDataLoading, "").first};
-    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Imu, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Imu,  "")};
 
     ImuSamples const imu_data{{0, {{1, 2, 3}, {4, 5, 6}}}, {1, {{1, 2, 3}, {4, 5, 6}}}};
     database::ImuDataInsert(db.get(), imu_data_id, asset_id, imu_data);
@@ -263,7 +265,7 @@ TEST(DatabaseCalibDb, TestIntrinsics) {
     // valid (ex. comes from a step which produces an intrinsic) and that the asset id is a camera. We need this kind of
     // checks for all steps, not just here.
     auto const step{database::GetOrCreateStep(db.get(), StepType::IntrinsicInit, "")};
-    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera,  "")};
 
     Intrinsic const intrinsic{Array3d{1, 2, 3}};
 
@@ -281,7 +283,7 @@ TEST(DatabaseCalibDb, TestIntrinsics) {
 
 TEST_F(CalibDbFixture, TestExtractedTargets) {
     // Satisfy foreign keys - a target requires a corresponding image to be present.
-    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera,  "")};
     StepId const feat_ex_id{database::GetOrCreateStep(db_.get(), StepType::FeatureExtraction, "").first};
     InsertImage(feat_ex_id, asset_id);
 
@@ -296,8 +298,8 @@ TEST(DatabaseCalibDb, TestExtrinsics) {
     auto db{database::OpenCalibDb(":memory:", true)};
 
     StepId const step_id{database::GetOrCreateStep(db.get(), StepType::VisualInertialInit, "").first};
-    AssetId const cam_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "")};
-    AssetId const imu_id{database::GetOrCreateAsset(db.get(), AssetType::Imu, 0, "")};
+    AssetId const cam_id{database::GetOrCreateAsset(db.get(), AssetType::Camera,  "")};
+    AssetId const imu_id{database::GetOrCreateAsset(db.get(), AssetType::Imu,  "")};
 
     Extrinsic const extrinsic_co_imu{cam_id, imu_id, Array6d::Random()};
     EXPECT_NO_THROW(database::ExtrinsicInsert(db.get(), step_id, extrinsic_co_imu));
@@ -338,7 +340,7 @@ TEST_F(CalibDbFixture, TestReprojectionErrors) {
     int const timestamp_ns{0};
 
     // Satisfy foreign keys - a target requires a corresponding image to be present.
-    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera,  "")};
     StepId const feat_ex_id{database::GetOrCreateStep(db_.get(), StepType::FeatureExtraction, "").first};
     InsertImage(feat_ex_id, asset_id, timestamp_ns);
     CreateExtractedTargets(feat_ex_id, asset_id, timestamp_ns);
@@ -352,7 +354,7 @@ TEST_F(CalibDbFixture, TestReprojectionErrors) {
 
 TEST_F(CalibDbFixture, TestRigState) {
     // Satisfy foreign key dependencies - a pose depends on a target which depends on an image.
-    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera,  "")};
     StepId const feat_ex_id{database::GetOrCreateStep(db_.get(), StepType::FeatureExtraction, "").first};
     InsertImage(feat_ex_id, asset_id);
     CreateExtractedTargets(feat_ex_id, asset_id);
@@ -360,7 +362,7 @@ TEST_F(CalibDbFixture, TestRigState) {
     // Build rig  - needs a second asset id so the extrinsic table foreign key constraint will be satisfied - also
     // because we cannot create self referencing identity extrinsic in the rig state.
     Frames const rig_poses{Frame{0, Array6d::Ones()}};
-    AssetId const asset_id_2{database::GetOrCreateAsset(db_.get(), AssetType::Camera, 1, "")};
+    AssetId const asset_id_2{database::GetOrCreateAsset(db_.get(), AssetType::Camera,  "")};
     Extrinsic const extrinsic{asset_id, asset_id_2, Array6d::Ones()};
     transforms::RigState const rig_state{asset_id, rig_poses, transforms::Extrinsics{{extrinsic}}};
 
@@ -373,7 +375,7 @@ TEST(DatabaseCalibDb, TestSplineInfo) {
 
     // Satisfy foreign key constraints
     StepId const step_id{database::GetOrCreateStep(db.get(), StepType::SplineInit, "").first};
-    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera,  "")};
 
     spline::TimeHandler const time_handler{0, 1};
     EXPECT_NO_THROW(database::SplineInfoInsert(db.get(), step_id, asset_id, time_handler));
@@ -413,7 +415,7 @@ TEST(DatabaseCalibDb, TestTargetInfo) {
 
     // Satisfy foreign key constraints
     auto const step_id{database::GetOrCreateStep(db.get(), StepType::TargetInfo, "").first};
-    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Target, 0, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Target,  "")};
 
     TargetInfo const target_info{TargetType::Checkerboard, 6, 6, 0.1, false};
     EXPECT_NO_THROW(database::TargetInfoInsert(db.get(), step_id, asset_id, target_info));

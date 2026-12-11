@@ -85,17 +85,12 @@ void AssetGroupInsert(sqlite3* const db, std::vector<AssetId> const& asset_ids) 
     ExecuteStatement(sql_statements::asset_groups_insert, binder, db);
 }
 
-AssetId GetOrCreateAsset(sqlite3* const db, AssetType const type, size_t const index, Name const& name) {
-    auto const result{ReadAssetId(db, type, index)};
-    if (result and result->second != name) {
-        throw std::runtime_error(
-            std::format("Asset of type '{}', index '{}' and name '{}' already exists - cannot change name '{}'.",
-                        ToString(type), index, result->second.value, name.value));
-    } else if (result) {
-        return result->first;
+AssetId GetOrCreateAsset(sqlite3* const db, AssetType const type, Name const& name) {
+    if (auto const result{ReadAssetId(db, type, name)}) {
+        return *result;
+    } else {
+        return InsertAsset(db, type, name);
     }
-
-    return InsertAsset(db, type, index, name);
 }
 
 WorkflowId GetOrCreateWorkflow(sqlite3* const db, WorkflowType const type, std::vector<AssetId> const& assets) {

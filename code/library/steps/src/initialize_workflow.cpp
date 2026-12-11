@@ -33,19 +33,18 @@ CalibrationAssets CreateCalibrationAssets(config::Config const& cfg, SqlitePtr c
 
     // Add all the cameras.
     for (auto const& camera : cfg.cameras) {
-        AssetId const camera_id{
-            database::GetOrCreateAsset(db.get(), AssetType::Camera, camera.index, camera.sensor_name)};
+        AssetId const camera_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, camera.sensor_name)};
         assets.cameras.push_back({camera_id, camera});
     }
 
     // Add the target.
     // TODO(Jack): Add ability to pass/add a name from the user config.
-    AssetId const target_id{database::GetOrCreateAsset(db.get(), AssetType::Target, 0, "target")};
+    AssetId const target_id{database::GetOrCreateAsset(db.get(), AssetType::Target, "target")};
     assets.target = {target_id, cfg.target};
 
     // Add the imu if it exists.
     if (cfg.imu) {
-        AssetId const imu_id{database::GetOrCreateAsset(db.get(), AssetType::Imu, 0, Name{cfg.imu->sensor_name})};
+        AssetId const imu_id{database::GetOrCreateAsset(db.get(), AssetType::Imu, Name{cfg.imu->sensor_name})};
         assets.imu = {imu_id, *cfg.imu};
     }
 
