@@ -19,7 +19,6 @@ std::optional<AssetId> ReadAssetId(sqlite3* const db, AssetType const type, Name
     std::optional<AssetId> data;
     ExecuteQuery(db, sql_statements::assets_select, binder, [&data](sqlite3_stmt* const stmt) {
         AssetId const asset_id{sqlite3_column_int64(stmt, 0)};
-        Name const name{std::string(reinterpret_cast<char const*>(sqlite3_column_text(stmt, 1)))};
 
         data = asset_id;
     });
