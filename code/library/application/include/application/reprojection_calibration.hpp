@@ -31,21 +31,25 @@ Sensors ParseSensors(toml::table const& cfg_table);
 void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input,
                SqlitePtr db);
 
-// TODO(Jack): Better naming!
-struct PreparedCameraInput {
-    int64_t asset_id;
-    int64_t camera_info_id;
-    int64_t feature_extraction_id;
+// NOTE(Jack): When calibrating from pre-extracted features, the calling application explicitly selects the camera asset
+// and existing database steps to use. This avoids us having to implement some logic to "discover" this. Particularly
+// relevant while I believe there can be multiple feature extractions for a single camera.
+// TODO(Jack): For now we use a generic `int64` type for both an asset id and a step id, which internally are
+// represented by their own types actually. This limits the number of types we expose to the downstream user, but means
+// that we need to handle the conversion logic internally. Maybe we can streamline this? Not 100% sure either way.
+struct SelectedCamera {
+    std::int64_t asset_id;
+    std::int64_t camera_info_step_id;
+    std::int64_t feature_extraction_step_id;
 };
 
-// TODO(Jack): Better naming!
-struct PreparedCalibrationInputs {
+struct SelectedCalibration {
     int64_t target_info_id;
-    std::map<std::string, PreparedCameraInput> cameras;
+    // NOTE(Jack): We use the sensor name as the map key, just like we do/did in the ROS applications.
+    std::map<std::string, SelectedCamera> cameras;
 };
 
-// TODO(Jack): Better naming!
-// TODO(Jack): Add imu calibration!
-void CalibrateFromFeatures(toml::table const& cfg_table, PreparedCalibrationInputs const& inputs, SqlitePtr db);
+// TODO(Jack): Add imu calibration.
+void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db);
 
 }  // namespace reprojection::application
