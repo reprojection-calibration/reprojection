@@ -354,7 +354,7 @@ TEST_F(CalibDbFixture, TestReprojectionErrors) {
 
 TEST_F(CalibDbFixture, TestRigState) {
     // Satisfy foreign key dependencies - a pose depends on a target which depends on an image.
-    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera, "")};
+    AssetId const asset_id{database::GetOrCreateAsset(db_.get(), AssetType::Camera, "cam_xxx")};
     StepId const feat_ex_id{database::GetOrCreateStep(db_.get(), StepType::FeatureExtraction, "").first};
     InsertImage(feat_ex_id, asset_id);
     CreateExtractedTargets(feat_ex_id, asset_id);
@@ -362,7 +362,7 @@ TEST_F(CalibDbFixture, TestRigState) {
     // Build rig  - needs a second asset id so the extrinsic table foreign key constraint will be satisfied - also
     // because we cannot create self referencing identity extrinsic in the rig state.
     Frames const rig_poses{Frame{0, Array6d::Ones()}};
-    AssetId const asset_id_2{database::GetOrCreateAsset(db_.get(), AssetType::Camera, "")};
+    AssetId const asset_id_2{database::GetOrCreateAsset(db_.get(), AssetType::Camera, "cam_yyy")};
     Extrinsic const extrinsic{asset_id, asset_id_2, Array6d::Ones()};
     transforms::RigState const rig_state{asset_id, rig_poses, transforms::Extrinsics{{extrinsic}}};
 
