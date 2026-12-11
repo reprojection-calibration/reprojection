@@ -18,13 +18,22 @@ class SqlStatement {
     sqlite3_stmt* stmt_{nullptr};
 };
 
-struct SqlTransaction {
-    explicit SqlTransaction(sqlite3* const db);
+class SqlTransaction {
+public:
+    explicit SqlTransaction(sqlite3* db);
+    ~SqlTransaction() noexcept;
 
-    ~SqlTransaction();
+    void Commit();
 
-   private:
+    SqlTransaction(SqlTransaction const&) = delete;
+    SqlTransaction& operator=(SqlTransaction const&) = delete;
+
+    SqlTransaction(SqlTransaction&&) = delete;
+    SqlTransaction& operator=(SqlTransaction&&) = delete;
+
+private:
     sqlite3* db_;
+    bool committed_{false};
 };
 
 void Bind(sqlite3_stmt* const stmt, int const index, std::string_view value);

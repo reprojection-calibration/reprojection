@@ -13,7 +13,22 @@ SqlStatement::~SqlStatement() { sqlite3_finalize(stmt_); };
 
 SqlTransaction::SqlTransaction(sqlite3* const db) : db_{db} { ExecuteStatement("BEGIN TRANSACTION", db_); }
 
-SqlTransaction::~SqlTransaction() { ExecuteStatement("END TRANSACTION", db_); }
+void SqlTransaction::Commit() {
+    if (committed_) {
+        throw std::logic_error("Transaction has already been committed.");
+    }
+
+    ExecuteStatement("COMMIT", db_);
+    committed_ = true;
+}
+
+SqlTransaction::~SqlTransaction() noexcept {
+    if (not committed_) {
+        // NOTE(Jack): Rollback must not throw from the destructor,
+        // particularly during exception unwinding.
+        sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr);
+    }
+}
 
 void Bind(sqlite3_stmt* const stmt, int const index, std::string_view value) {
     if (sqlite3_bind_text(stmt, index, std::string(value).c_str(), -1, SQLITE_TRANSIENT) != SQLITE_OK) {
