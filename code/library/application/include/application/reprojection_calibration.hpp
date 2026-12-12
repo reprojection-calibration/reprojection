@@ -31,6 +31,12 @@ Sensors ParseSensors(toml::table const& cfg_table);
 void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input,
                SqlitePtr db);
 
+// TODO(Jack): Even though we hardcode the 
+struct SelectedTarget {
+    std::int64_t asset_id;
+    std::int64_t target_info_step_id;
+};
+
 // NOTE(Jack): When calibrating from pre-extracted features, the calling application explicitly selects the camera asset
 // and existing database steps to use. This avoids us having to implement some logic to "discover" this. Particularly
 // relevant while I believe there can be multiple feature extractions for a single camera.
@@ -44,7 +50,7 @@ struct SelectedCamera {
 };
 
 struct SelectedCalibration {
-    int64_t target_info_id;
+    SelectedTarget target;
     // NOTE(Jack): We use the sensor name as the map key, just like we do/did in the ROS applications.
     std::map<std::string, SelectedCamera> cameras;
 };

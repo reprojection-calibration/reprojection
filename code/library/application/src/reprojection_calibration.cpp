@@ -3,6 +3,7 @@
 #include <ranges>
 
 #include "config/config_parse.hpp"
+#include "database/calib_db.hpp"
 #include "logging/logging.hpp"
 #include "steps/bundle_adjustment.hpp"
 #include "steps/camera_info.hpp"
@@ -139,6 +140,8 @@ std::vector<CamStageIds> CamStages(steps::CalibrationContext const& context, Ste
     return camera_calibrations;
 }  // LCOV_EXCL_LINE
 
+// TODO(Jack): Refactor the `steps::CalibrationContext` into another function so we can call the generic step process
+// from one place.
 void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input,
                SqlitePtr const db) {
     steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
@@ -215,6 +218,34 @@ void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, st
     // LCOV_EXCL_STOP
 
     std::cout << "The future is calibrated!\n";
+}
+
+// TODO(Jack): This is extremely similar to our ValueOrExit function. We might want to refactor and only use on of them!
+template <typename T>
+T ValueOrThrow(std::expected<T, std::string> const& result) {
+    if (not result) {
+        throw std::runtime_error(result.error());
+    }
+
+    return *result;
+}
+
+void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db) {
+    // TODO(Jack): Reuse common entry point that calls this for both calibration functions?
+    steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
+
+    // Check target info is there.
+    // TODO(Jack): Add a target info equality operator!
+    TargetInfo const target_info{ValueOrThrow(database::TargetInfoSelect(
+        db.get(), StepId(selection.target.target_info_step_id), AssetId(selection.target.asset_id)))};
+    TargetInfo const target_info_config{context.assets.target.config.target_type, context.assets.target.config.size[0],
+                                        context.assets.target.config.size[1],
+                                        context.assets.target.config.unit_dimension,
+                                        context.assets.target.config.asymmetric};
+    // ERROR(Jack): This does not check all the conditions we need to check!
+    if (target_info.width != target_info_config.width || target_info.height != target_info_config.height) {
+        throw std::runtime_error("Target configuration does not match configuration.");
+    }
 }
 
 }  // namespace reprojection::application
