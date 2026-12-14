@@ -131,4 +131,55 @@ TEST(ApplicationReprojectionCalibration, TestCalibrate) {
 
     // TODO(Jack): Also enable to trigger imu calibration!
     EXPECT_NO_THROW(application::Calibrate(config, image_inputs, std::nullopt, db));
+
+    // Second call is no problem and should be a pure cache hit.
+    EXPECT_NO_THROW(application::Calibrate(config, image_inputs, std::nullopt, db));
+}
+
+TEST(ApplicationReprojectionCalibration, TestCalibrateFromFeatures) {
+    toml::table config{toml::parse(testing_utilities::calibration_config)};
+    config["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
+
+    auto db{database::OpenCalibDb(":memory:", true)};
+    steps::CalibrationContext const context{steps::InitializeCalibration(config, db)};
+
+    // Insert the target information without assigning a cache key.
+    auto const& target_config{context.assets.target.config};
+    TargetInfo const target_info{target_config.target_type, target_config.size[0], target_config.size[1],
+                                 target_config.unit_dimension, target_config.asymmetric};
+    auto const target_info_id{database::GetOrCreateStep(db.get(), StepType::TargetInfo, "").first};
+    database::TargetInfoInsert(db.get(), target_info_id, context.assets.target.id, target_info);
+
+    application::SelectedTarget const target{context.assets.target.id.value, target_info_id.value};
+
+    std::map<std::string, application::SelectedCamera> cameras;
+    for (auto const& camera : context.assets.cameras) {
+        CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
+
+        Intrinsic intrinsic;
+        if (camera_info.camera_model == CameraModel::DoubleSphere) {
+            intrinsic = {testing_utilities::double_sphere_intrinsics};
+        } else if (camera_info.camera_model == CameraModel::Pinhole) {
+            intrinsic = {testing_utilities::pinhole_intrinsics};
+        } else {
+            throw std::runtime_error{std::format("Camera model {} not found!", ToString(camera_info.camera_model))};
+        }
+
+        auto const [targets_id, _]{InsertExtractedTargets(camera.id, camera_info, intrinsic, db)};
+        auto const camera_info_id{database::GetOrCreateStep(db.get(), StepType::CameraInfo, "").first};
+        database::CameraInfoInsert(db.get(), camera_info_id, camera.id, camera_info);
+
+        cameras.emplace(camera.config.sensor_name, application::SelectedCamera{
+                                                                 .asset_id = camera.id.value,
+                                                                 .camera_info_step_id = camera_info_id.value,
+                                                                 .feature_extraction_step_id = targets_id.value,
+                                                             });
+    }
+
+    application::SelectedCalibration const selection{target, cameras};
+
+    ASSERT_NO_THROW(application::CalibrateFromFeatures(config, selection, db));
+
+    // Verify that calibration can be repeated using the same selected steps.
+    EXPECT_NO_THROW(application::CalibrateFromFeatures(config, selection, db));
 }
