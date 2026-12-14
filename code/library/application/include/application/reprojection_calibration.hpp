@@ -49,10 +49,16 @@ struct SelectedCamera {
     std::int64_t feature_extraction_step_id;
 };
 
+struct SelectedImu {
+    std::int64_t asset_id;
+    std::int64_t imu_data_step_id;
+};
+
 struct SelectedCalibration {
     SelectedTarget target;
     // NOTE(Jack): We use the sensor name as the map key, just like we do/did in the ROS applications.
     std::map<std::string, SelectedCamera> cameras;
+    std::optional<SelectedImu> imu;
 };
 
 // TODO(Jack): Add imu calibration.

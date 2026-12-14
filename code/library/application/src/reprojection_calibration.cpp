@@ -158,7 +158,7 @@ void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, st
 
     bool const is_multicam{std::size(context.assets.cameras) > 1};
 
-    // ERROR(Jack): What happens if its a mono-camera setup and the stereo_rig_opt_id is never set??? We need to handle
+    // ERROR(Jack): What happens if it's a mono-camera setup and the stereo_rig_opt_id is never set??? We need to handle
     // the identity case better! We currently handle this manually in VisualInertialOpt() but that solution does not
     // scale!
     StepId stereo_rig_opt_id{-1};
@@ -246,15 +246,20 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
         targets.emplace(cam_id, database::TargetsSelect(db.get(), StepId{cam.feature_extraction_step_id}, cam_id));
     }
 
+    std::optional<ImuSamples> imu_data;
+    if (selection.imu) {
+        imu_data.emplace(database::ImuDataSelect(db.get(), StepId{selection.imu->imu_data_step_id},
+                                                 AssetId{selection.imu->asset_id}));
+
+        if (std::empty(*imu_data)) {
+            throw std::runtime_error("No IMU data available.");
+        }
+    }
+
     // TODO(Jack): Reuse common entry point that calls this for both calibration functions?
     // WARN(Jack): This currently edits the db, we might want to only do this after we load the data we know we need to
     // load.
     steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
-
-    // TODO(Jack): Remove this when we support visual-inertial calibration in the future!
-    if (context.assets.imu.has_value()) {
-        throw std::runtime_error("Calibration from extracted features does not yet support IMU data.");
-    }
 
     // Check target info is there.
     // TODO(Jack): Add a target info equality operator!
@@ -296,6 +301,14 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
         }
     }
 
+    if (context.assets.imu.has_value()) {
+        if (not selection.imu.has_value()) {
+            throw std::runtime_error("No IMU selected for calibration.");
+        } else if (AssetId{selection.imu->asset_id} != context.assets.imu->id) {
+            throw std::runtime_error("Selected IMU asset does not match the configured IMU asset.");
+        }
+    }
+
     steps::TargetInfoStep const target_info_step{context.assets.target.id, context.assets.target.config};
     database::StepCacheKeyUpdate(db.get(), StepId{selection.target.target_info_step_id}, target_info_step.CacheKey());
 
@@ -331,7 +344,27 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
                                      feature_extraction_step.CacheKey());
     }
 
-    Calibrate(cfg_table, image_inputs, std::nullopt, db);
+    std::optional<ImuInput> imu_input;
+    if (context.assets.imu.has_value()) {
+        auto const& imu{selection.imu.value()};
+
+        // TODO(Jack): Double check that this can survive the end of this scope and safely be passed to Calibrate().
+        // Does it get copied when emplaced into `imu_input`?
+        ImuSampler const imu_sampler{[]() -> std::invoke_result_t<ImuSampler> {
+            throw std::runtime_error("Unexpected IMU data request during calibration from extracted features.");
+        }};
+
+        // NOTE(Jack): We construct a synthetic IMU source signature to trigger a cache hit
+        // for the selected IMU data loading step without accessing the original data source.
+        std::string const imu_source_signature{std::format("precomputed:{}:{}", imu.asset_id, imu.imu_data_step_id)};
+        imu_input.emplace(ImuInput{imu_sampler, imu_source_signature});
+        steps::ImuDataLoading const imu_data_loading_step{context.assets.imu->id, imu_input->signature,
+                                                          imu_input->source};
+
+        database::StepCacheKeyUpdate(db.get(), StepId{imu.imu_data_step_id}, imu_data_loading_step.CacheKey());
+    }
+
+    Calibrate(cfg_table, image_inputs, imu_input, db);
 }
 
 }  // namespace reprojection::application
