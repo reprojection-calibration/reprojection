@@ -230,6 +230,13 @@ T ValueOrThrow(std::expected<T, std::string> const& result) {
     return *result;
 }
 
+// TODO(Jack): Location!
+// TODO(Jack): Add an equality operator to the target info type in the feature extraction package and just use that.
+bool SameTargetInfo(TargetInfo const& lhs, TargetInfo const& rhs) {
+    return lhs.target_type == rhs.target_type and lhs.height == rhs.height and lhs.width == rhs.width and
+           lhs.unit_dimension == rhs.unit_dimension and lhs.asymmetric == rhs.asymmetric;
+}
+
 void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db) {
     // TODO(Jack): We want to load everything from the database before we edit it by calling the CalibrationContext()
     // function.
@@ -267,8 +274,7 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
                                         context.assets.target.config.size[1],
                                         context.assets.target.config.unit_dimension,
                                         context.assets.target.config.asymmetric};
-    // ERROR(Jack): This does not check all the conditions we need to check!
-    if (target_info.width != target_info_config.width || target_info.height != target_info_config.height) {
+    if (not SameTargetInfo(target_info, target_info_config)) {
         throw std::runtime_error("Target configuration does not match configuration.");
     } else if (AssetId{selection.target.asset_id} != context.assets.target.id) {
         throw std::runtime_error("Selected target asset does not match the configured target asset.");
