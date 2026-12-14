@@ -231,13 +231,27 @@ T ValueOrThrow(std::expected<T, std::string> const& result) {
 }
 
 void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db) {
+    // TODO(Jack): We want to load everything from the database before we edit it by calling the CalibrationContext()
+    // function.
+    TargetInfo const target_info{ValueOrThrow(database::TargetInfoSelect(
+        db.get(), StepId(selection.target.target_info_step_id), AssetId(selection.target.asset_id)))};
+
+    std::map<AssetId, CameraInfo> camera_infos;
+    for (auto const& [_, cam] : selection.cameras) {
+        AssetId const cam_id{cam.asset_id};
+
+        CameraInfo const camera_info{
+            ValueOrThrow(database::CameraInfoSelect(db.get(), StepId{cam.camera_info_step_id}, cam_id))};
+        camera_infos.insert({cam_id, camera_info});
+    }
+
     // TODO(Jack): Reuse common entry point that calls this for both calibration functions?
+    // WARN(Jack): This currently edits the db, we might want to only do this after we load the data we know we need to
+    // load.
     steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
 
     // Check target info is there.
     // TODO(Jack): Add a target info equality operator!
-    TargetInfo const target_info{ValueOrThrow(database::TargetInfoSelect(
-        db.get(), StepId(selection.target.target_info_step_id), AssetId(selection.target.asset_id)))};
     TargetInfo const target_info_config{context.assets.target.config.target_type, context.assets.target.config.size[0],
                                         context.assets.target.config.size[1],
                                         context.assets.target.config.unit_dimension,
@@ -245,6 +259,27 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     // ERROR(Jack): This does not check all the conditions we need to check!
     if (target_info.width != target_info_config.width || target_info.height != target_info_config.height) {
         throw std::runtime_error("Target configuration does not match configuration.");
+    }
+    // TODO(Jack): Check if the loaded target asset is then same as the one configured in the context.
+    // if (AssetId{selection.target.asset_id} != context.assets.target.id) {
+    //    throw std::runtime_error("Selected target asset does not match the configured target asset.");
+    // }
+
+    for (auto const& [cam_id, config] : context.assets.cameras) {
+        // Check that the selected camera names match those requested from the config.
+        auto const selected_it{selection.cameras.find(config.sensor_name)};
+        if (selected_it == std::cend(selection.cameras) || AssetId{selected_it->second.asset_id} != cam_id) {
+            throw std::runtime_error(std::format("Invalid camera selection for sensor '{}'.", config.sensor_name));
+        }
+
+        // Check that for every camera asset requested/present from/in the config we have a camera info provided.
+        auto const info_it{camera_infos.find(cam_id)};
+        if (info_it == std::cend(camera_infos)) {
+            throw std::runtime_error(
+                std::format("No camera information available for sensor '{}'.", config.sensor_name));
+        } else if (info_it->second.camera_model != config.camera_model) {
+            throw std::runtime_error(std::format("Camera model mismatch for sensor '{}'.", config.sensor_name));
+        }
     }
 }
 
