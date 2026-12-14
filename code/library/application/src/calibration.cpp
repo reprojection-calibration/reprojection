@@ -95,6 +95,8 @@ void RunCalibration(steps::CalibrationContext const& context, ImageInputs const&
         static_cast<void>(vi_opt_id);
     }
 
+    std::cout << "The future is calibrated!\n";
+
     // LCOV_EXCL_STOP
 }
 

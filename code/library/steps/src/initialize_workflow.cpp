@@ -14,18 +14,13 @@ auto const log{logging::Get("steps")};
 
 }
 
-CalibrationContext InitializeCalibration(toml::table const& cfg_table, SqlitePtr const db) {
-    config::Config const cfg{config::Config::Parse(cfg_table)};
-    CalibrationAssets const assets{CreateCalibrationAssets(cfg, db)};
+CalibrationContext CreateCalibrationContext(config::Config::Application const& application,
+                                            CalibrationAssets const& assets, SqlitePtr const db) {
     InsertAssetGroups(assets, db);
 
-    // ERROR(Jack): We hardcode the workflow type here but we should just remove the workflow type entirely!!!
     WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::Cam, assets.All())};
 
-    log->info("\033[32m{{'workflow': {{'id': {}}}, 'config': {}}}\033[0m", workflow_id.value,
-              logging::ToOneLineJson(cfg_table));
-
-    return {cfg.application, assets, workflow_id};
+    return {application, assets, workflow_id};
 }
 
 CalibrationAssets CreateCalibrationAssets(config::Config const& cfg, SqlitePtr const db) {

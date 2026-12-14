@@ -19,10 +19,12 @@ class StepTestFixture : public ::testing::Test {
         // NOTE(Jack): Here we manually edit the second camera to be a pinhole camera so that way we do not have two
         // cameras with the exact same data! That could interfere with cache hits if the data is the exact same across
         // the two sensors.
-        toml::table config{toml::parse(testing_utilities::calibration_config)};
-        config["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
+        toml::table cfg_table{toml::parse(testing_utilities::calibration_config)};
+        cfg_table["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
 
-        context_ = steps::InitializeCalibration(config, db_);
+        config::Config const config{config::Config::Parse(cfg_table)};
+        steps::CalibrationAssets const assets{steps::CreateCalibrationAssets(config, db_)};
+        context_ = steps::CreateCalibrationContext(config.application, assets, db_);
     }
 
     StepId InsertCameraInfo(AssetId const camera_id) {

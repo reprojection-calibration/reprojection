@@ -38,7 +38,7 @@ int main() {
     auto db{database::OpenCalibDb(record_path, false)};
 
     toml::table const config{toml::parse(testing_utilities::calibration_config)};
-    steps::CalibrationContext const context{steps::InitializeCalibration(config, db)};
+    steps::CalibrationContext const context{steps::InitializeCalibration(config, TODO, db)};
 
     // NOTE(Jack): Because we do not have the images themselves checked into the test data, and only the extracted
     // features, we need to "manufacture" cache hits for the image loading, camera info and feature extraction steps.

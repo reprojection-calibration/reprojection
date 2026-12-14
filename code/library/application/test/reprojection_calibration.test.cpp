@@ -65,7 +65,7 @@ TEST(ApplicationReprojectionCalibration, TestCalibrate) {
     config["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
 
     auto db{database::OpenCalibDb(":memory:", true)};
-    steps::CalibrationContext const context{steps::InitializeCalibration(config, db)};
+    steps::CalibrationContext const context{steps::InitializeCalibration(config, TODO, db)};
 
     std::vector<testing_utilities::CameraTestData> camera_test_data;
     for (auto const& camera : context.assets.cameras) {
@@ -108,7 +108,7 @@ TEST(ApplicationReprojectionCalibration, TestCalibrateFromFeatures) {
     config.erase("imu");
 
     auto db{database::OpenCalibDb(":memory:", true)};
-    steps::CalibrationContext const context{steps::InitializeCalibration(config, db)};
+    steps::CalibrationContext const context{steps::InitializeCalibration(config, TODO, db)};
 
     auto const& target_asset{context.assets.target};
     StepId const target_info_id{testing_utilities::InsertTargetInfo(target_asset.id, target_asset.config, db)};

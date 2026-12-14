@@ -85,15 +85,13 @@ Sensors ParseSensors(toml::table const& cfg_table) {
     return Sensors{camera_names, imu_name};
 }
 
-// TODO(Jack): Refactor the `steps::CalibrationContext` into another function so we can call the generic step process
-// from one place.
 void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input,
                SqlitePtr const db) {
-    steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
+    config::Config const config{config::Config::Parse(cfg_table)};
+    steps::CalibrationAssets const assets{steps::CreateCalibrationAssets(config, db)};
+    steps::CalibrationContext const context{steps::CreateCalibrationContext(config.application, assets, db)};
 
     RunCalibration(context, image_inputs, imu_input, db);
-
-    std::cout << "The future is calibrated!\n";
 }
 
 // TODO(Jack): This is extremely similar to our ValueOrExit function. We might want to refactor and only use on of them!
@@ -142,7 +140,9 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     // TODO(Jack): Reuse common entry point that calls this for both calibration functions?
     // WARN(Jack): This currently edits the db, we might want to only do this after we load the data we know we need to
     // load.
-    steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
+    config::Config const config{config::Config::Parse(cfg_table)};
+    steps::CalibrationAssets const assets{steps::CreateCalibrationAssets(config, db)};
+    steps::CalibrationContext const context{steps::CreateCalibrationContext(config.application, assets, db)};
 
     // Check target info is there.
     // TODO(Jack): Add a target info equality operator!
