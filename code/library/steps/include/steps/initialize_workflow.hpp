@@ -44,6 +44,9 @@ struct CalibrationContext {
     WorkflowId workflow_id;
 };
 
+CalibrationContext InitializeCalibration(toml::table const& cfg_table, SqlitePtr const db);
+
+
 CalibrationContext CreateCalibrationContext(config::Config::Application const& application,
                                             CalibrationAssets const& assets, SqlitePtr db);
 

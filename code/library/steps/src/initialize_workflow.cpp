@@ -14,10 +14,16 @@ auto const log{logging::Get("steps")};
 
 }
 
+CalibrationContext InitializeCalibration(toml::table const& cfg_table, SqlitePtr const db) {
+    config::Config const config{config::Config::Parse(cfg_table)};
+    CalibrationAssets const assets{CreateCalibrationAssets(config, db)};
+
+    return CreateCalibrationContext(config.application, assets, db);
+}
+
 CalibrationContext CreateCalibrationContext(config::Config::Application const& application,
                                             CalibrationAssets const& assets, SqlitePtr const db) {
     InsertAssetGroups(assets, db);
-
     WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::Cam, assets.All())};
 
     return {application, assets, workflow_id};

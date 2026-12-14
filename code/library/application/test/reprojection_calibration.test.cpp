@@ -61,11 +61,11 @@ TEST(ApplicationReprojectionCalibration, TestParseSensors) {
 }
 
 TEST(ApplicationReprojectionCalibration, TestCalibrate) {
-    toml::table config{toml::parse(testing_utilities::calibration_config)};
-    config["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
+    toml::table cfg_table{toml::parse(testing_utilities::calibration_config)};
+    cfg_table["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
 
     auto db{database::OpenCalibDb(":memory:", true)};
-    steps::CalibrationContext const context{steps::InitializeCalibration(config, TODO, db)};
+    steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
 
     std::vector<testing_utilities::CameraTestData> camera_test_data;
     for (auto const& camera : context.assets.cameras) {
@@ -90,25 +90,23 @@ TEST(ApplicationReprojectionCalibration, TestCalibrate) {
     // TODO(Jack): Add visual-inertial calibration!
     testing_utilities::TestDatabaseSetup(context.assets.cameras, camera_test_data, db);
     ImageInputs const image_inputs{testing_utilities::TestDatabaseImageInputs(context.assets.cameras)};
-    ASSERT_NO_THROW(application::Calibrate(config, image_inputs, std::nullopt, db));
-
-    // Second call is no problem and should be a pure cache hit.
-    EXPECT_NO_THROW(application::Calibrate(config, image_inputs, std::nullopt, db));
+    ASSERT_NO_THROW(application::Calibrate(cfg_table, image_inputs, std::nullopt, db));
+    EXPECT_NO_THROW(application::Calibrate(cfg_table, image_inputs, std::nullopt, db));
 }
 
 TEST(ApplicationReprojectionCalibration, TestCalibrateFromFeatures) {
-    toml::table config{toml::parse(testing_utilities::calibration_config)};
-    config["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
+    toml::table cfg_table{toml::parse(testing_utilities::calibration_config)};
+    cfg_table["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
 
     // ERROR(Jack): The "pre feature extracted" calibration function treats the IMU configuration differently. If the
     // IMU is in the configuration then it expects an IMU calibration te be doable. This is different than the basic
     // calibration function which requires both the configuration and IMU source to be available. Therefore, we remove
-    // the IMU config fromt he table here so it does not trigger that path.
+    // the IMU config from the table here so it does not trigger that path.
     // TODO(Jack): Add IMU data to both calibration tests so we can run that part too!
-    config.erase("imu");
+    cfg_table.erase("imu");
 
     auto db{database::OpenCalibDb(":memory:", true)};
-    steps::CalibrationContext const context{steps::InitializeCalibration(config, TODO, db)};
+    steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
 
     auto const& target_asset{context.assets.target};
     StepId const target_info_id{testing_utilities::InsertTargetInfo(target_asset.id, target_asset.config, db)};
@@ -132,8 +130,6 @@ TEST(ApplicationReprojectionCalibration, TestCalibrateFromFeatures) {
 
     // TODO(Jack): Add visual-inertial calibration!
     application::SelectedCalibration const selection{target, cameras, std::nullopt};
-    ASSERT_NO_THROW(application::CalibrateFromFeatures(config, selection, db));
-
-    // Second call is no problem and should be a pure cache hit.
-    EXPECT_NO_THROW(application::CalibrateFromFeatures(config, selection, db));
+    ASSERT_NO_THROW(application::CalibrateFromFeatures(cfg_table, selection, db));
+    EXPECT_NO_THROW(application::CalibrateFromFeatures(cfg_table, selection, db));
 }
