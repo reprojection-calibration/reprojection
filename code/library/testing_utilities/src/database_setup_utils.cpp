@@ -2,6 +2,7 @@
 
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
+#include "testing_utilities/constants.hpp"
 
 namespace reprojection::testing_utilities {
 
@@ -46,5 +47,15 @@ ImageInputs TestDatabaseImageInputs(std::vector<Asset<config::Config::Camera>> c
 
     return image_inputs;
 }  // LCOV_EXCL_LINE
+
+Intrinsic GetTestIntrinsic(CameraModel const camera_model) {
+    if (camera_model == CameraModel::DoubleSphere) {
+        return {double_sphere_intrinsics};
+    } else if (camera_model == CameraModel::Pinhole) {
+        return {pinhole_intrinsics};
+    } else {
+        throw std::runtime_error{std::format("Camera model {} not found!", ToString(camera_model))};
+    }
+}
 
 }  // namespace reprojection::testing_utilities

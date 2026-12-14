@@ -98,16 +98,7 @@ TEST(ApplicationReprojectionCalibration, TestCalibrate) {
     for (size_t i{0}; i < std::size(context.assets.cameras); ++i) {
         auto const& camera{context.assets.cameras.at(i)};
         CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
-
-        // TODO(Jack): Copy and pasted hardcoded/hacked logic!
-        Intrinsic intrinsic;
-        if (camera_info.camera_model == CameraModel::DoubleSphere) {
-            intrinsic = {testing_utilities::double_sphere_intrinsics};
-        } else if (camera_info.camera_model == CameraModel::Pinhole) {
-            intrinsic = {testing_utilities::pinhole_intrinsics};
-        } else {
-            throw std::runtime_error{std::format("Camera model {} not found!", ToString(camera_info.camera_model))};
-        }
+        Intrinsic const intrinsic{testing_utilities::GetTestIntrinsic(camera_info.camera_model)};
 
         auto const [targets_id, image_samples]{InsertExtractedTargets(camera.id, camera_info, intrinsic, db)};
 
@@ -155,25 +146,17 @@ TEST(ApplicationReprojectionCalibration, TestCalibrateFromFeatures) {
     std::map<std::string, application::SelectedCamera> cameras;
     for (auto const& camera : context.assets.cameras) {
         CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
-
-        Intrinsic intrinsic;
-        if (camera_info.camera_model == CameraModel::DoubleSphere) {
-            intrinsic = {testing_utilities::double_sphere_intrinsics};
-        } else if (camera_info.camera_model == CameraModel::Pinhole) {
-            intrinsic = {testing_utilities::pinhole_intrinsics};
-        } else {
-            throw std::runtime_error{std::format("Camera model {} not found!", ToString(camera_info.camera_model))};
-        }
+        Intrinsic const intrinsic{testing_utilities::GetTestIntrinsic(camera_info.camera_model)};
 
         auto const [targets_id, _]{InsertExtractedTargets(camera.id, camera_info, intrinsic, db)};
         auto const camera_info_id{database::GetOrCreateStep(db.get(), StepType::CameraInfo, "").first};
         database::CameraInfoInsert(db.get(), camera_info_id, camera.id, camera_info);
 
         cameras.emplace(camera.config.sensor_name, application::SelectedCamera{
-                                                                 .asset_id = camera.id.value,
-                                                                 .camera_info_step_id = camera_info_id.value,
-                                                                 .feature_extraction_step_id = targets_id.value,
-                                                             });
+                                                       .asset_id = camera.id.value,
+                                                       .camera_info_step_id = camera_info_id.value,
+                                                       .feature_extraction_step_id = targets_id.value,
+                                                   });
     }
 
     application::SelectedCalibration const selection{target, cameras};
