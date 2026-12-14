@@ -60,31 +60,6 @@ TEST(ApplicationReprojectionCalibration, TestParseSensors) {
     EXPECT_EQ(*sensors.imu_name, "/imu0");
 }
 
-// TODO(Jack): Copy and pasted from the steps test fixture in large part! We should move this to a common testing
-// utility and use it in both places.
-std::tuple<StepId, ImageSamples> InsertExtractedTargets(AssetId const camera_id, CameraInfo const& camera_info,
-                                                        Intrinsic const& intrinsic, SqlitePtr db) {
-    // WARN(Jack): If we add the imu data generation here make sure to use a common duration across both data generation
-    // calls!
-    auto const [targets, _]{testing_mocks::GenerateMvgData(camera_info, intrinsic, 11, 2)};
-
-    // Initialize empty image data using the target timestamps and then write them to the db to satisfy the foreign
-    // key constraint.
-    ImageSamples const images{[&targets] {
-        ImageSamples images;
-        for (auto const timestamp_ns : targets | std::views::keys) {
-            images.emplace(timestamp_ns, ImageBuffer{});
-        }
-        return images;
-    }()};
-    auto const step_id{database::GetOrCreateStep(db.get(), StepType::FeatureExtraction, "").first};
-    database::ImagesInsert(db.get(), step_id, camera_id, images);
-
-    database::TargetsInsert(db.get(), step_id, step_id, camera_id, targets);
-
-    return {step_id, images};
-}
-
 TEST(ApplicationReprojectionCalibration, TestCalibrate) {
     toml::table config{toml::parse(testing_utilities::calibration_config)};
     config["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
