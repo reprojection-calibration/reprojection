@@ -65,7 +65,8 @@ void InsertAssetGroups(CalibrationAssets const& assets, SqlitePtr const db) {
         database::AssetGroupInsert(db.get(), {asset_id});
     }
 
-    // Add all camera pairs - used in cam-cam extrinsic initialization (at minimum).
+    // Add the entire camera group and all camera pairs - used in cam-cam extrinsic initialization (at minimum).
+    database::AssetGroupInsert(db.get(), assets.AllCameras());
     for (auto const& camera_id_b : assets.cameras | std::views::drop(1)) {
         // WARN(Jack): Hardcoded importance of the first camera!
         auto const& camera_id_a{assets.cameras.front()};
