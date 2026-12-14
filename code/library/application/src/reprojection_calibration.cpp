@@ -295,6 +295,43 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
                 std::format("No extracted targets available for sensor '{}'.", config.sensor_name));
         }
     }
+
+    steps::TargetInfoStep const target_info_step{context.assets.target.id, context.assets.target.config};
+    database::StepCacheKeyUpdate(db.get(), StepId{selection.target.target_info_step_id}, target_info_step.CacheKey());
+
+    ImageSampler const image_sampler{[]() -> std::invoke_result_t<ImageSampler> {
+        throw std::runtime_error("Unexpected image request during calibration from extracted features.");
+    }};
+
+    // TODO ADD A CACHE KEY UPDATE BATCH FUNCTION SO WE CAN USE A TRANSACTION IN THE DB PACKAGE!
+    ImageInputs image_inputs;
+    for (auto const& [asset_id, config] : context.assets.cameras) {
+        auto const& cam{selection.cameras.at(config.sensor_name)};
+
+        // NOTE(Jack): We construct a synthetic image source signature to trigger cache hits for the selected camera
+        // information and feature extraction steps without requiring access to the original images.
+        auto const& camera_info{camera_infos.at(asset_id)};
+        std::string const image_source_signature{std::format("precomputed:{}:{}:{}", cam.feature_extraction_step_id,
+                                                             camera_info.bounds.u_max, camera_info.bounds.v_max)};
+        auto const [it, _]{image_inputs.emplace(config.sensor_name, ImageInput{image_sampler, image_source_signature})};
+        ImageInput const& image_input{it->second};
+
+        steps::CameraInfoStep const camera_info_step{asset_id, image_input.signature, image_input.source,
+                                                     config.camera_model};
+        database::StepCacheKeyUpdate(db.get(), StepId{cam.camera_info_step_id}, camera_info_step.CacheKey());
+
+        steps::FeatureExtraction const feature_extraction_step{asset_id,
+                                                               image_input.signature,
+                                                               image_input.source,
+                                                               false,
+                                                               StepId{selection.target.target_info_step_id},
+                                                               AssetId{selection.target.asset_id},
+                                                               db};
+        database::StepCacheKeyUpdate(db.get(), StepId{cam.feature_extraction_step_id},
+                                     feature_extraction_step.CacheKey());
+    }
+
+    Calibrate(cfg_table, image_inputs, std::nullopt, db);
 }
 
 }  // namespace reprojection::application
