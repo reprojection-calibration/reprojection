@@ -2,6 +2,7 @@
 
 #include <expected>
 #include <filesystem>
+#include <map>
 
 #include "spline/time_handler.hpp"
 #include "spline/types.hpp"
@@ -59,6 +60,8 @@ std::pair<StepId, CacheStatus> GetOrCreateStep(sqlite3* db, StepType type, Hash 
 // we do not want stale/bad cache keys in the database. By splitting this up and implementing it carefully in the
 // step running logic we can ensure a cache key only gets written if the execution was succesful.
 void StepCacheKeyUpdate(sqlite3* db, StepId step_id, Hash const& cache_key);
+
+void StepCacheKeysUpdate(sqlite3* db, std::map<StepId, Hash> const& cache_keys);
 
 void CameraInfoInsert(sqlite3* db, StepId step_id, AssetId asset_id, CameraInfo const& camera_info);
 

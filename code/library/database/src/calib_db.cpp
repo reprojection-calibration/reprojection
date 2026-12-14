@@ -172,6 +172,20 @@ void StepCacheKeyUpdate(sqlite3* const db, StepId const step_id, Hash const& cac
     ExecuteStatement(sql_statements::steps_update_cache_key, binder, db);
 }
 
+// NOTE(Jack): We added this because when we added the calibration for databases with already extracted data we needed
+// to manually update several steps cache keys. To ensure that we did not mangle the database we needed to do this
+// inside of a transaction. Because the transaction is private to the database/ module we needed to implement this
+// function here and call it from outside. That was a better abstraction than making the sql transaction type public.
+void StepCacheKeysUpdate(sqlite3* const db, std::map<StepId, Hash> const& cache_keys) {
+    SqlTransaction transaction{db};
+
+    for (auto const& [step_id, cache_key] : cache_keys) {
+        StepCacheKeyUpdate(db, step_id, cache_key);
+    }
+
+    transaction.Commit();
+}
+
 void CameraInfoInsert(sqlite3* const db, StepId const step_id, AssetId const asset_id, CameraInfo const& camera_info) {
     auto const binder{[step_id, asset_id, camera_info](sqlite3_stmt* const stmt) {
         Bind(stmt, 1, step_id.value);

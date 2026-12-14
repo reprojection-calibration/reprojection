@@ -315,8 +315,10 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
         }
     }
 
+    std::map<StepId, Hash> cache_keys;
+
     steps::TargetInfoStep const target_info_step{context.assets.target.id, context.assets.target.config};
-    database::StepCacheKeyUpdate(db.get(), StepId{selection.target.target_info_step_id}, target_info_step.CacheKey());
+    cache_keys.emplace(StepId{selection.target.target_info_step_id}, target_info_step.CacheKey());
 
     ImageSampler const image_sampler{[]() -> std::invoke_result_t<ImageSampler> {
         throw std::runtime_error("Unexpected image request during calibration from extracted features.");
@@ -337,7 +339,7 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
 
         steps::CameraInfoStep const camera_info_step{asset_id, image_input.signature, image_input.source,
                                                      config.camera_model};
-        database::StepCacheKeyUpdate(db.get(), StepId{cam.camera_info_step_id}, camera_info_step.CacheKey());
+        cache_keys.emplace(StepId{cam.camera_info_step_id}, camera_info_step.CacheKey());
 
         steps::FeatureExtraction const feature_extraction_step{asset_id,
                                                                image_input.signature,
@@ -346,8 +348,7 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
                                                                StepId{selection.target.target_info_step_id},
                                                                AssetId{selection.target.asset_id},
                                                                db};
-        database::StepCacheKeyUpdate(db.get(), StepId{cam.feature_extraction_step_id},
-                                     feature_extraction_step.CacheKey());
+        cache_keys.emplace(StepId{cam.feature_extraction_step_id}, feature_extraction_step.CacheKey());
     }
 
     std::optional<ImuInput> imu_input;
@@ -356,19 +357,20 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
 
         // TODO(Jack): Double check that this can survive the end of this scope and safely be passed to Calibrate().
         // Does it get copied when emplaced into `imu_input`?
+        // NOTE(Jack): We construct a synthetic IMU source signature to trigger a cache hit
+        // for the selected IMU data loading step without accessing the original data source.
         ImuSampler const imu_sampler{[]() -> std::invoke_result_t<ImuSampler> {
             throw std::runtime_error("Unexpected IMU data request during calibration from extracted features.");
         }};
-
-        // NOTE(Jack): We construct a synthetic IMU source signature to trigger a cache hit
-        // for the selected IMU data loading step without accessing the original data source.
         std::string const imu_source_signature{std::format("precomputed:{}:{}", imu.asset_id, imu.imu_data_step_id)};
         imu_input.emplace(ImuInput{imu_sampler, imu_source_signature});
+
         steps::ImuDataLoading const imu_data_loading_step{context.assets.imu->id, imu_input->signature,
                                                           imu_input->source};
-
-        database::StepCacheKeyUpdate(db.get(), StepId{imu.imu_data_step_id}, imu_data_loading_step.CacheKey());
+        cache_keys.emplace(StepId{imu.imu_data_step_id}, imu_data_loading_step.CacheKey());
     }
+
+    database::StepCacheKeysUpdate(db.get(), cache_keys);
 
     Calibrate(cfg_table, image_inputs, imu_input, db);
 }
