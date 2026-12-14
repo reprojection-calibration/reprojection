@@ -16,13 +16,22 @@ struct CameraTestData {
     Hash camera_info_key;
 };
 
-
-
 void TestDatabaseSetup(std::vector<Asset<config::Config::Camera>> const& cameras,
                        std::vector<CameraTestData> const& camera_test_data, SqlitePtr const db);
 
 ImageInputs TestDatabaseImageInputs(std::vector<Asset<config::Config::Camera>> const& cameras);
 
 Intrinsic GetTestIntrinsic(CameraModel camera_model);
+
+StepId InsertCameraInfo(AssetId camera_id, CameraInfo const& camera_info, SqlitePtr db);
+
+StepId InsertTargetInfo(AssetId target_id, config::Config::Target const& config, SqlitePtr db);
+
+StepId InsertImages(AssetId camera_id, ImageSamples const& images, SqlitePtr db);
+
+StepId InsertExtractedTargets(
+    AssetId camera_id,
+    TargetSamples const& targets,
+    SqlitePtr db);
 
 }  // namespace reprojection::testing_utilities

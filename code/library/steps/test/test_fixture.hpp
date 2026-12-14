@@ -29,29 +29,17 @@ class StepTestFixture : public ::testing::Test {
         auto const camera{GetCamera(camera_id)};
         CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
 
-        StepId const step_id{database::GetOrCreateStep(db_.get(), StepType::CameraInfo, "").first};
-        database::CameraInfoInsert(db_.get(), step_id, camera.id, camera_info);
-
-        return step_id;
+        return testing_utilities::InsertCameraInfo(camera_id, camera_info, db_);
     }
 
     StepId InsertTargetInfo() {
-        auto const target{context_.assets.target};
-        // TODO(Jack): We need a constructor to to this! This is copy and pasted here from the step itself...
-        TargetInfo const target_info{target.config.target_type, target.config.size[0], target.config.size[1],
-                                     target.config.unit_dimension, target.config.asymmetric};
+        auto const& target{context_.assets.target};
 
-        StepId const step_id{database::GetOrCreateStep(db_.get(), StepType::TargetInfo, "").first};
-        database::TargetInfoInsert(db_.get(), step_id, target.id, target_info);
-
-        return step_id;
+        return testing_utilities::InsertTargetInfo(target.id, target.config, db_);
     }
 
     StepId InsertImages(AssetId const camera_id, ImageSamples const& images) {
-        auto const step_id{database::GetOrCreateStep(db_.get(), StepType::FeatureExtraction, "").first};
-        database::ImagesInsert(db_.get(), step_id, camera_id, images);
-
-        return step_id;
+        return testing_utilities::InsertImages(camera_id, images, db_);
     }
 
     StepId InsertExtractedTargets(AssetId const camera_id) {
@@ -61,21 +49,9 @@ class StepTestFixture : public ::testing::Test {
 
         auto const [targets,
                     _]{testing_mocks::GenerateMvgData(camera_info, intrinsic, timing_.duration_s, timing_.camera_hz)};
+        StepId const targets_id{testing_utilities::InsertExtractedTargets(camera.id, targets, db_)};
 
-        // Initialize empty image data using the target timestamps and then write them to the db to satisfy the foreign
-        // key constraint.
-        ImageSamples const images{[&targets] {
-            ImageSamples images;
-            for (auto const timestamp_ns : targets | std::views::keys) {
-                images.emplace(timestamp_ns, ImageBuffer{});
-            }
-            return images;
-        }()};
-        StepId const step_id{InsertImages(camera.id, images)};
-
-        database::TargetsInsert(db_.get(), step_id, step_id, camera.id, targets);
-
-        return step_id;
+        return targets_id;
     }
 
     StepId InsertIntrinsic(AssetId const camera_id) {

@@ -3,7 +3,6 @@
 #include <gtest/gtest.h>
 
 #include <memory>
-#include <ranges>
 
 #include "config/config_parse.hpp"
 #include "database/calib_db.hpp"
@@ -84,9 +83,6 @@ std::tuple<StepId, ImageSamples> InsertExtractedTargets(AssetId const camera_id,
     return {step_id, images};
 }
 
-// TODO(Jack): There is a lot of logic here copied from the steps test fixture! The basic idea of what we are trying to
-// do is setup test data for two cameras (one pinhole and one double sphere). We should be able to use the same
-// implementation for both the steps and here!
 TEST(ApplicationReprojectionCalibration, TestCalibrate) {
     toml::table config{toml::parse(testing_utilities::calibration_config)};
     config["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
@@ -95,17 +91,15 @@ TEST(ApplicationReprojectionCalibration, TestCalibrate) {
     steps::CalibrationContext const context{steps::InitializeCalibration(config, db)};
 
     std::vector<testing_utilities::CameraTestData> camera_test_data;
-    for (size_t i{0}; i < std::size(context.assets.cameras); ++i) {
-        auto const& camera{context.assets.cameras.at(i)};
+    for (auto const& camera : context.assets.cameras) {
         CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
         Intrinsic const intrinsic{testing_utilities::GetTestIntrinsic(camera_info.camera_model)};
 
-        auto const [targets_id, image_samples]{InsertExtractedTargets(camera.id, camera_info, intrinsic, db)};
+        auto const [targets, _]{testing_mocks::GenerateMvgData(camera_info, intrinsic, 11, 2)};
+        StepId const targets_id{testing_utilities::InsertExtractedTargets(camera.id, targets, db)};
 
-        // WARN(Jack): If the camera info cache key calculation method changes then we will need to update this here
-        // too (specifically the call to HashArguments())!
-        // TODO(Jack): We hash the sensor name here twice and again in the TestDatabaseImageInputs(). This makes it hard
-        // to keep the code up to date and duplicates information. Can we centralize this?
+        // WARN(Jack): These cache key calculations must match the implementations of the corresponding steps. This is
+        // hard to maintain.
         camera_test_data.push_back({
             camera_info,
             hashing::HashArgs(camera.id.value, hashing::HashArgs(camera.config.sensor_name),
@@ -117,11 +111,8 @@ TEST(ApplicationReprojectionCalibration, TestCalibrate) {
     }
 
     testing_utilities::TestDatabaseSetup(context.assets.cameras, camera_test_data, db);
-
     ImageInputs const image_inputs{testing_utilities::TestDatabaseImageInputs(context.assets.cameras)};
-
-    // TODO(Jack): Also enable to trigger imu calibration!
-    EXPECT_NO_THROW(application::Calibrate(config, image_inputs, std::nullopt, db));
+    ASSERT_NO_THROW(application::Calibrate(config, image_inputs, std::nullopt, db));
 
     // Second call is no problem and should be a pure cache hit.
     EXPECT_NO_THROW(application::Calibrate(config, image_inputs, std::nullopt, db));
@@ -134,23 +125,18 @@ TEST(ApplicationReprojectionCalibration, TestCalibrateFromFeatures) {
     auto db{database::OpenCalibDb(":memory:", true)};
     steps::CalibrationContext const context{steps::InitializeCalibration(config, db)};
 
-    // Insert the target information without assigning a cache key.
-    auto const& target_config{context.assets.target.config};
-    TargetInfo const target_info{target_config.target_type, target_config.size[0], target_config.size[1],
-                                 target_config.unit_dimension, target_config.asymmetric};
-    auto const target_info_id{database::GetOrCreateStep(db.get(), StepType::TargetInfo, "").first};
-    database::TargetInfoInsert(db.get(), target_info_id, context.assets.target.id, target_info);
-
-    application::SelectedTarget const target{context.assets.target.id.value, target_info_id.value};
+    auto const& target_asset{context.assets.target};
+    StepId const target_info_id{testing_utilities::InsertTargetInfo(target_asset.id, target_asset.config, db)};
+    application::SelectedTarget const target{target_asset.id.value, target_info_id.value};
 
     std::map<std::string, application::SelectedCamera> cameras;
     for (auto const& camera : context.assets.cameras) {
         CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
         Intrinsic const intrinsic{testing_utilities::GetTestIntrinsic(camera_info.camera_model)};
 
-        auto const [targets_id, _]{InsertExtractedTargets(camera.id, camera_info, intrinsic, db)};
-        auto const camera_info_id{database::GetOrCreateStep(db.get(), StepType::CameraInfo, "").first};
-        database::CameraInfoInsert(db.get(), camera_info_id, camera.id, camera_info);
+        auto const [targets, _]{testing_mocks::GenerateMvgData(camera_info, intrinsic, 11, 2)};
+        StepId const targets_id{testing_utilities::InsertExtractedTargets(camera.id, targets, db)};
+        StepId const camera_info_id{testing_utilities::InsertCameraInfo(camera.id, camera_info, db)};
 
         cameras.emplace(camera.config.sensor_name, application::SelectedCamera{
                                                        .asset_id = camera.id.value,
@@ -160,9 +146,8 @@ TEST(ApplicationReprojectionCalibration, TestCalibrateFromFeatures) {
     }
 
     application::SelectedCalibration const selection{target, cameras};
-
     ASSERT_NO_THROW(application::CalibrateFromFeatures(config, selection, db));
 
-    // Verify that calibration can be repeated using the same selected steps.
+    // Second call is no problem and should be a pure cache hit.
     EXPECT_NO_THROW(application::CalibrateFromFeatures(config, selection, db));
 }
