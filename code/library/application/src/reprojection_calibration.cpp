@@ -251,6 +251,11 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     // load.
     steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
 
+    // TODO(Jack): Remove this when we support visual-inertial calibration in the future!
+    if (context.assets.imu.has_value()) {
+        throw std::runtime_error("Calibration from extracted features does not yet support IMU data.");
+    }
+
     // Check target info is there.
     // TODO(Jack): Add a target info equality operator!
     TargetInfo const target_info_config{context.assets.target.config.target_type, context.assets.target.config.size[0],
@@ -260,11 +265,9 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     // ERROR(Jack): This does not check all the conditions we need to check!
     if (target_info.width != target_info_config.width || target_info.height != target_info_config.height) {
         throw std::runtime_error("Target configuration does not match configuration.");
+    } else if (AssetId{selection.target.asset_id} != context.assets.target.id) {
+        throw std::runtime_error("Selected target asset does not match the configured target asset.");
     }
-    // TODO(Jack): Check if the loaded target asset is then same as the one configured in the context.
-    // if (AssetId{selection.target.asset_id} != context.assets.target.id) {
-    //    throw std::runtime_error("Selected target asset does not match the configured target asset.");
-    // }
 
     for (auto const& [cam_id, config] : context.assets.cameras) {
         // Check that the selected camera names match those requested from the config.
