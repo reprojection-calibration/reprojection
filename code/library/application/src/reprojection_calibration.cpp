@@ -110,138 +110,105 @@ bool SameTargetInfo(TargetInfo const& lhs, TargetInfo const& rhs) {
 }
 
 void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db) {
-    // TODO(Jack): We want to load everything from the database before we edit it by calling the CalibrationContext()
-    // function.
-    TargetInfo const target_info{ValueOrThrow(database::TargetInfoSelect(
-        db.get(), StepId(selection.target.target_info_step_id), AssetId(selection.target.asset_id)))};
+    config::Config const config{config::Config::Parse(cfg_table)};
+    // TODO(Jack): This can write to the database before validation. If the config names a sensor that does not exist in
+    // the database, CreateCalibrationAssets() inserts a new asset for it. The selected asset id check below then
+    // throws, but the new asset row is left behind. It would be nice if we could eliminate this corrupting path.
+    steps::CalibrationAssets const assets{steps::CreateCalibrationAssets(config, db)};
 
-    std::map<AssetId, CameraInfo> camera_infos;
-    std::map<AssetId, TargetSamples> targets;
-    for (auto const& [_, cam] : selection.cameras) {
-        AssetId const cam_id{cam.asset_id};
-
-        camera_infos.emplace(
-            cam_id, ValueOrThrow(database::CameraInfoSelect(db.get(), StepId{cam.camera_info_step_id}, cam_id)));
-        targets.emplace(cam_id, database::TargetsSelect(db.get(), StepId{cam.feature_extraction_step_id}, cam_id));
-    }
-
-    std::optional<ImuSamples> imu_data;
-    if (selection.imu) {
-        imu_data.emplace(database::ImuDataSelect(db.get(), StepId{selection.imu->imu_data_step_id},
-                                                 AssetId{selection.imu->asset_id}));
-
-        if (std::empty(*imu_data)) {
-            throw std::runtime_error("No IMU data available.");
-        }
-    }
-
-    // TODO(Jack): Reuse common entry point that calls this for both calibration functions?
-    // WARN(Jack): This currently edits the db, we might want to only do this after we load the data we know we need to
-    // load.
-    steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
-
-    // Check target info is there.
-    // TODO(Jack): Add a target info equality operator!
-    TargetInfo const target_info_config{context.assets.target.config.target_type, context.assets.target.config.size[0],
-                                        context.assets.target.config.size[1],
-                                        context.assets.target.config.unit_dimension,
-                                        context.assets.target.config.asymmetric};
-    if (not SameTargetInfo(target_info, target_info_config)) {
-        throw std::runtime_error("Target configuration does not match configuration.");
-    } else if (AssetId{selection.target.asset_id} != context.assets.target.id) {
+    // Target
+    auto const& target{assets.target};
+    if (AssetId{selection.target.asset_id} != target.id) {
         throw std::runtime_error("Selected target asset does not match the configured target asset.");
     }
 
-    for (auto const& [cam_id, config] : context.assets.cameras) {
-        // Check that the selected camera names match those requested from the config.
-        auto const selected_it{selection.cameras.find(config.sensor_name)};
-        if (selected_it == std::cend(selection.cameras) or AssetId{selected_it->second.asset_id} != cam_id) {
-            throw std::runtime_error(std::format("Invalid camera selection for sensor '{}'.", config.sensor_name));
-        }
-
-        // Check that for every camera asset requested/present from/in the config we have a camera info provided.
-        auto const info_it{camera_infos.find(cam_id)};
-        if (info_it == std::cend(camera_infos)) {
-            throw std::runtime_error(
-                std::format("No camera information available for sensor '{}'.", config.sensor_name));
-        } else if (info_it->second.camera_model != config.camera_model) {
-            throw std::runtime_error(std::format("Camera model mismatch for sensor '{}'.", config.sensor_name));
-        }
-
-        // TODO(Jack): I am not 100% sure that the target count being zero is really is a reason to throw. I am actually
-        // leaning towards just letting the calibration execute normally. I think for the normal ROS application that is
-        // what would happen if there were no extracted targets. It might be that we should actually check the images
-        // instead here. If there were no images than that would be an error. Let us keep this in mind!
-        auto const targets_it{targets.find(cam_id)};
-        if (targets_it == std::cend(targets) or std::empty(targets_it->second)) {
-            throw std::runtime_error(
-                std::format("No extracted targets available for sensor '{}'.", config.sensor_name));
-        }
-    }
-
-    if (context.assets.imu.has_value()) {
-        if (not selection.imu.has_value()) {
-            throw std::runtime_error("No IMU selected for calibration.");
-        } else if (AssetId{selection.imu->asset_id} != context.assets.imu->id) {
-            throw std::runtime_error("Selected IMU asset does not match the configured IMU asset.");
-        }
+    // TODO(Jack): If one day we use the native target info type in the config we can remove `target_info_config` below.
+    StepId const target_info_step_id{selection.target.target_info_step_id};
+    TargetInfo const target_info{ValueOrThrow(database::TargetInfoSelect(db.get(), target_info_step_id, target.id))};
+    TargetInfo const target_info_config{target.config.target_type, target.config.size[0], target.config.size[1],
+                                        target.config.unit_dimension, target.config.asymmetric};
+    if (not SameTargetInfo(target_info, target_info_config)) {
+        throw std::runtime_error("Target configuration does not match configuration.");
     }
 
     std::map<StepId, Hash> cache_keys;
 
-    steps::TargetInfoStep const target_info_step{context.assets.target.id, context.assets.target.config};
-    cache_keys.emplace(StepId{selection.target.target_info_step_id}, target_info_step.CacheKey());
+    steps::TargetInfoStep const target_info_step{target.id, target.config};
+    cache_keys.emplace(target_info_step_id, target_info_step.CacheKey());
 
-    ImageSampler const image_sampler{[]() -> std::invoke_result_t<ImageSampler> {
-        throw std::runtime_error("Unexpected image request during calibration from extracted features.");
-    }};
-
-    // TODO ADD A CACHE KEY UPDATE BATCH FUNCTION SO WE CAN USE A TRANSACTION IN THE DB PACKAGE!
+    // Cameras
     ImageInputs image_inputs;
-    for (auto const& [asset_id, config] : context.assets.cameras) {
-        auto const& cam{selection.cameras.at(config.sensor_name)};
+    for (auto const& [cam_id, cam_config] : assets.cameras) {
+        auto const selected_it{selection.cameras.find(cam_config.sensor_name)};
+        if (selected_it == std::cend(selection.cameras) or AssetId{selected_it->second.asset_id} != cam_id) {
+            throw std::runtime_error(std::format("Invalid camera selection for sensor '{}'.", cam_config.sensor_name));
+        }
+        StepId const camera_info_step_id{selected_it->second.camera_info_step_id};
+        CameraInfo const camera_info{ValueOrThrow(database::CameraInfoSelect(db.get(), camera_info_step_id, cam_id))};
+        if (camera_info.camera_model != cam_config.camera_model) {
+            throw std::runtime_error(std::format("Camera model mismatch for sensor '{}'.", cam_config.sensor_name));
+        }
 
-        // NOTE(Jack): We construct a synthetic image source signature to trigger cache hits for the selected camera
-        // information and feature extraction steps without requiring access to the original images.
-        auto const& camera_info{camera_infos.at(asset_id)};
-        std::string const image_source_signature{std::format("precomputed:{}:{}:{}", cam.feature_extraction_step_id,
-                                                             camera_info.bounds.u_max, camera_info.bounds.v_max)};
-        auto const [it, _]{image_inputs.emplace(config.sensor_name, ImageInput{image_sampler, image_source_signature})};
+        // TODO(Jack): Is zero extracted targets really a reason to throw? Maybe we should check for the absence of
+        // images instead.
+        StepId const feature_extraction_step_id{selected_it->second.feature_extraction_step_id};
+        if (std::empty(database::TargetsSelect(db.get(), feature_extraction_step_id, cam_id))) {
+            throw std::runtime_error(
+                std::format("No extracted targets available for sensor '{}'.", cam_config.sensor_name));
+        }
+
+        // NOTE(Jack): Synthetic image source signature to trigger cache hits for the selected camera info and feature
+        // extraction steps without requiring access to the original images.
+        ImageSampler const image_sampler{[]() -> std::invoke_result_t<ImageSampler> {
+            throw std::runtime_error("Unexpected image request during calibration from extracted features.");
+        }};
+        std::string const signature{std::format("precomputed:{}:{}:{}", feature_extraction_step_id.value,
+                                                camera_info.bounds.u_max, camera_info.bounds.v_max)};
+        auto const [it, _]{image_inputs.emplace(cam_config.sensor_name, ImageInput{image_sampler, signature})};
         ImageInput const& image_input{it->second};
 
-        steps::CameraInfoStep const camera_info_step{asset_id, image_input.signature, image_input.source,
-                                                     config.camera_model};
-        cache_keys.emplace(StepId{cam.camera_info_step_id}, camera_info_step.CacheKey());
+        steps::CameraInfoStep const camera_info_step{cam_id, image_input.signature, image_input.source,
+                                                     cam_config.camera_model};
+        cache_keys.emplace(camera_info_step_id, camera_info_step.CacheKey());
 
-        steps::FeatureExtraction const feature_extraction_step{asset_id,
-                                                               image_input.signature,
-                                                               image_input.source,
-                                                               false,
-                                                               StepId{selection.target.target_info_step_id},
-                                                               AssetId{selection.target.asset_id},
-                                                               db};
-        cache_keys.emplace(StepId{cam.feature_extraction_step_id}, feature_extraction_step.CacheKey());
+        steps::FeatureExtraction const feature_extraction_step{
+            cam_id, image_input.signature, image_input.source, false, target_info_step_id, target.id, db};
+        cache_keys.emplace(feature_extraction_step_id, feature_extraction_step.CacheKey());
     }
 
+    // IMU
     std::optional<ImuInput> imu_input;
-    if (context.assets.imu.has_value()) {
-        auto const& imu{selection.imu.value()};
+    if (assets.imu.has_value()) {
+        if (not selection.imu.has_value()) {
+            throw std::runtime_error(
+                std::format("No IMU input provided for configured sensor '{}'.", assets.imu->config.sensor_name));
+        }
 
-        // TODO(Jack): Double check that this can survive the end of this scope and safely be passed to Calibrate().
-        // Does it get copied when emplaced into `imu_input`?
-        // NOTE(Jack): We construct a synthetic IMU source signature to trigger a cache hit
-        // for the selected IMU data loading step without accessing the original data source.
+        AssetId const imu_id{assets.imu->id};
+        if (AssetId{selection.imu->asset_id} != imu_id) {
+            throw std::runtime_error(
+                std::format("Provided IMU asset id {} does not match the configured IMU '{}' (asset id {}).",
+                            selection.imu->asset_id, assets.imu->config.sensor_name, imu_id.value));
+        }
+
+        StepId const imu_data_step_id{selection.imu->imu_data_step_id};
+        if (std::empty(database::ImuDataSelect(db.get(), imu_data_step_id, imu_id))) {
+            throw std::runtime_error("No IMU data available.");
+        }
+
+        // NOTE(Jack): The lambda captures nothing and is copied into ImuInput, so it safely outlives this scope.
         ImuSampler const imu_sampler{[]() -> std::invoke_result_t<ImuSampler> {
             throw std::runtime_error("Unexpected IMU data request during calibration from extracted features.");
         }};
-        std::string const imu_source_signature{std::format("precomputed:{}:{}", imu.asset_id, imu.imu_data_step_id)};
-        imu_input.emplace(ImuInput{imu_sampler, imu_source_signature});
+        std::string const signature{std::format("precomputed:{}:{}", imu_id.value, imu_data_step_id.value)};
+        imu_input.emplace(ImuInput{imu_sampler, signature});
 
-        steps::ImuDataLoading const imu_data_loading_step{context.assets.imu->id, imu_input->signature,
-                                                          imu_input->source};
-        cache_keys.emplace(StepId{imu.imu_data_step_id}, imu_data_loading_step.CacheKey());
+        steps::ImuDataLoading const imu_data_loading_step{imu_id, imu_input->signature, imu_input->source};
+        cache_keys.emplace(imu_data_step_id, imu_data_loading_step.CacheKey());
     }
 
+    // NOTE(Jack): All inputs are validated. Only now do we register the workflow and rewrite the cache keys.
+    steps::CalibrationContext const context{steps::CreateCalibrationContext(config.application, assets, db)};
     database::StepCacheKeysUpdate(db.get(), cache_keys);
 
     RunCalibration(context, image_inputs, imu_input, db);
