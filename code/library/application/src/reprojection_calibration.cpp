@@ -237,12 +237,13 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
         db.get(), StepId(selection.target.target_info_step_id), AssetId(selection.target.asset_id)))};
 
     std::map<AssetId, CameraInfo> camera_infos;
+    std::map<AssetId, TargetSamples> targets;
     for (auto const& [_, cam] : selection.cameras) {
         AssetId const cam_id{cam.asset_id};
 
-        CameraInfo const camera_info{
-            ValueOrThrow(database::CameraInfoSelect(db.get(), StepId{cam.camera_info_step_id}, cam_id))};
-        camera_infos.insert({cam_id, camera_info});
+        camera_infos.emplace(
+            cam_id, ValueOrThrow(database::CameraInfoSelect(db.get(), StepId{cam.camera_info_step_id}, cam_id)));
+        targets.emplace(cam_id, database::TargetsSelect(db.get(), StepId{cam.feature_extraction_step_id}, cam_id));
     }
 
     // TODO(Jack): Reuse common entry point that calls this for both calibration functions?
@@ -268,7 +269,7 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     for (auto const& [cam_id, config] : context.assets.cameras) {
         // Check that the selected camera names match those requested from the config.
         auto const selected_it{selection.cameras.find(config.sensor_name)};
-        if (selected_it == std::cend(selection.cameras) || AssetId{selected_it->second.asset_id} != cam_id) {
+        if (selected_it == std::cend(selection.cameras) or AssetId{selected_it->second.asset_id} != cam_id) {
             throw std::runtime_error(std::format("Invalid camera selection for sensor '{}'.", config.sensor_name));
         }
 
@@ -279,6 +280,16 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
                 std::format("No camera information available for sensor '{}'.", config.sensor_name));
         } else if (info_it->second.camera_model != config.camera_model) {
             throw std::runtime_error(std::format("Camera model mismatch for sensor '{}'.", config.sensor_name));
+        }
+
+        // TODO(Jack): I am not 100% sure that the target count being zero is really is a reason to throw. I am actually
+        // leaning towards just letting the calibration execute normally. I think for the normal ROS application that is
+        // what would happen if there were no extracted targets. It might be that we should actually check the images
+        // instead here. If there were no images than that would be an error. Let us keep this in mind!
+        auto const targets_it{targets.find(cam_id)};
+        if (targets_it == std::cend(targets) or std::empty(targets_it->second)) {
+            throw std::runtime_error(
+                std::format("No extracted targets available for sensor '{}'.", config.sensor_name));
         }
     }
 }
