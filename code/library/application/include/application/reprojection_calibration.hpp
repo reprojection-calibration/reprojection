@@ -31,7 +31,6 @@ Sensors ParseSensors(toml::table const& cfg_table);
 void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input,
                SqlitePtr db);
 
-// TODO(Jack): Even though we hardcode the 
 struct SelectedTarget {
     std::int64_t asset_id;
     std::int64_t target_info_step_id;

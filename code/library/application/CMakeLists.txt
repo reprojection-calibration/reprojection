@@ -1,6 +1,7 @@
 set(LIBRARY_NAME "application")
 
 set(SRC_FILES
+        src/calibration.cpp
         src/cli_utils.cpp
         src/io.cpp
         src/reprojection_calibration.cpp
