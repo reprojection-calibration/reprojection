@@ -29,9 +29,6 @@ StepId InsertTargetInfo(AssetId target_id, config::Config::Target const& config,
 
 StepId InsertImages(AssetId camera_id, ImageSamples const& images, SqlitePtr db);
 
-StepId InsertExtractedTargets(
-    AssetId camera_id,
-    TargetSamples const& targets,
-    SqlitePtr db);
+StepId InsertExtractedTargets(AssetId camera_id, TargetSamples const& targets, SqlitePtr db);
 
 }  // namespace reprojection::testing_utilities

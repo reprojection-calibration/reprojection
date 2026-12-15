@@ -27,7 +27,7 @@ std::optional<AssetId> ReadAssetId(sqlite3* const db, AssetType const type, Name
 }  // LCOV_EXCL_LINE
 
 AssetId InsertAsset(sqlite3* const db, AssetType const type, Name const& name) {
-    auto const binder{[type,  name](sqlite3_stmt* stmt) {
+    auto const binder{[type, name](sqlite3_stmt* stmt) {
         Bind(stmt, 1, ToString(type));
         Bind(stmt, 2, name.value);
     }};
