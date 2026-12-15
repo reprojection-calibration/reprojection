@@ -121,7 +121,7 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     // Target
     auto const& target{assets.target};
     if (AssetId{selection.target.asset_id} != target.id) {
-        throw std::runtime_error(
+        throw std::runtime_error(                                                  // LCOV_EXCL_LINE
             "Selected target asset does not match the configured target asset.");  // LCOV_EXCL_LINE
     }
 
@@ -144,13 +144,13 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     for (auto const& [cam_id, cam_config] : assets.cameras) {
         auto const selected_it{selection.cameras.find(cam_config.sensor_name)};
         if (selected_it == std::cend(selection.cameras) or AssetId{selected_it->second.asset_id} != cam_id) {
-            throw std::runtime_error(
+            throw std::runtime_error(                                                               // LCOV_EXCL_LINE
                 std::format("Invalid camera selection for sensor '{}'.", cam_config.sensor_name));  // LCOV_EXCL_LINE
         }
         StepId const camera_info_step_id{selected_it->second.camera_info_step_id};
         CameraInfo const camera_info{ValueOrThrow(database::CameraInfoSelect(db.get(), camera_info_step_id, cam_id))};
         if (camera_info.camera_model != cam_config.camera_model) {
-            throw std::runtime_error(
+            throw std::runtime_error(                                                            // LCOV_EXCL_LINE
                 std::format("Camera model mismatch for sensor '{}'.", cam_config.sensor_name));  // LCOV_EXCL_LINE
         }
 
@@ -158,14 +158,14 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
         // images instead.
         StepId const feature_extraction_step_id{selected_it->second.feature_extraction_step_id};
         if (std::empty(database::TargetsSelect(db.get(), feature_extraction_step_id, cam_id))) {
-            throw std::runtime_error(std::format("No extracted targets available for sensor '{}'.",
-                                                 cam_config.sensor_name));  // LCOV_EXCL_LINE
+            throw std::runtime_error(std::format("No extracted targets available for sensor '{}'.",  // LCOV_EXCL_LINE
+                                                 cam_config.sensor_name));                           // LCOV_EXCL_LINE
         }
 
         // NOTE(Jack): Synthetic image source signature to trigger cache hits for the selected camera info and feature
         // extraction steps without requiring access to the original images.
         ImageSampler const image_sampler{[]() -> std::invoke_result_t<ImageSampler> {
-            throw std::runtime_error(
+            throw std::runtime_error(                                                     // LCOV_EXCL_LINE
                 "Unexpected image request during calibration from extracted features.");  // LCOV_EXCL_LINE
         }};
         std::string const signature{std::format("precomputed:{}:{}:{}", feature_extraction_step_id.value,
@@ -182,7 +182,9 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
         cache_keys.emplace(feature_extraction_step_id, feature_extraction_step.CacheKey());
     }
 
-    // IMU
+    // TODO(Jack): Find a way to get this to run in a unit test! I think we could do this with the data generation
+    // functions we have!
+    // LCOV_EXCL_START
     std::optional<ImuInput> imu_input;
     if (assets.imu.has_value()) {
         if (not selection.imu.has_value()) {
@@ -213,6 +215,7 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
         steps::ImuDataLoading const imu_data_loading_step{imu_id, imu_input->signature, imu_input->source};
         cache_keys.emplace(imu_data_step_id, imu_data_loading_step.CacheKey());
     }
+    // LCOV_EXCL_STOP
 
     // NOTE(Jack): All inputs are validated. Only now do we register the workflow and rewrite the cache keys.
     steps::CalibrationContext const context{steps::CreateCalibrationContext(config.application, assets, db)};

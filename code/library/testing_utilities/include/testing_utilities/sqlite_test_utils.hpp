@@ -37,7 +37,7 @@ inline TestDb OpenTableDb() {
     sqlite3_exec(db.get(), "CREATE TABLE t (x INTEGER)", nullptr, nullptr, nullptr);
 
     return db;
-}
+}  // LCOV_EXCL_LINE
 
 inline int RowCount(sqlite3* const db) {
     auto const stmt{PrepareTestStmt(db, "SELECT COUNT(*) FROM t")};

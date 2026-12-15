@@ -63,7 +63,6 @@ void RunCalibration(steps::CalibrationContext const& context, ImageInputs const&
     // TODO(Jack): Find a way to get this to run in a unit test! I think we could do this with the data generation
     // functions we have!
     // LCOV_EXCL_START
-
     bool const has_imu{context.assets.imu.has_value() && imu_input.has_value()};
     if (has_imu) {
         auto const imu_id{context.assets.imu->id};
@@ -94,10 +93,9 @@ void RunCalibration(steps::CalibrationContext const& context, ImageInputs const&
 
         static_cast<void>(vi_opt_id);
     }
+    // LCOV_EXCL_STOP
 
     std::cout << "The future is calibrated!\n";
-
-    // LCOV_EXCL_STOP
 }
 
 std::vector<CamStageIds> CamStages(steps::CalibrationContext const& context, StepId const& target_info_id,
