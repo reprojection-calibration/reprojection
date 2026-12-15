@@ -40,13 +40,13 @@ def parse_workflows(db):
     for _, workflow_row in db["workflows"].iterrows():
         workflow_id = int(workflow_row["id"])
 
-        asset_ids = db["workflow_assets"].loc[
-            db["workflow_assets"]["workflow_id"] == workflow_id,
-            "asset_id",
+        workflow_assets = db["workflow_assets"].loc[
+            db["workflow_assets"]["workflow_id"] == workflow_id, ["asset_id", "index"]
         ]
         assets = (
             db["assets"]
-            .loc[db["assets"]["id"].isin(asset_ids)]
+            .merge(workflow_assets, left_on="id", right_on="asset_id")
+            .drop(columns="asset_id")
             .set_index("id", drop=False)
             .to_dict("index")
         )

@@ -33,20 +33,22 @@ def construct_test_db(db_path):
     )
 
     # Setup metadata/workflows - this does not reflect at all what actual calibration workflows would look like.
-    camera_id = execute_sql(db_path, load_sql("assets_insert.sql"), ("camera", 0, ""))
-    imu_id = execute_sql(db_path, load_sql("assets_insert.sql"), ("imu", 0, ""))
+    camera_id = execute_sql(db_path, load_sql("assets_insert.sql"), ("camera", ""))
+    imu_id = execute_sql(db_path, load_sql("assets_insert.sql"), ("imu", ""))
 
     # Add the assets to the workflows - note the camera belongs to both workflows.
     execute_sql(
-        db_path, load_sql("workflow_assets_insert.sql"), (cam_workflow_id, camera_id)
+        db_path, load_sql("workflow_assets_insert.sql"), (cam_workflow_id, camera_id, 0)
     )
     execute_sql(
         db_path,
         load_sql("workflow_assets_insert.sql"),
-        (cam_imu_workflow_id, camera_id),
+        (cam_imu_workflow_id, camera_id, 0),
     )
     execute_sql(
-        db_path, load_sql("workflow_assets_insert.sql"), (cam_imu_workflow_id, imu_id)
+        db_path,
+        load_sql("workflow_assets_insert.sql"),
+        (cam_imu_workflow_id, imu_id, 1),
     )
 
     # Add two example steps to the database.
@@ -117,12 +119,12 @@ def construct_visualization_db(db_path):
         for signature in ("1|2|3|4|", "1|", "2|", "3|", "4|", "1|4|"):
             conn.execute("INSERT INTO asset_groups(signature) VALUES (?)", (signature,))
         conn.executemany(
-            'INSERT INTO assets(id, type, "index", name) VALUES (?, ?, ?, ?)',
+            "INSERT INTO assets(id, type, name) VALUES (?, ?, ?)",
             [
-                (1, "camera", 0, "same"),
-                (2, "camera", 1, "same"),
-                (3, "target", 0, "board"),
-                (4, "imu", 0, "imu"),
+                (1, "camera", "same"),
+                (2, "camera", "same2"),
+                (3, "target", "board"),
+                (4, "imu", "imu"),
             ],
         )
         conn.executemany(
@@ -133,14 +135,8 @@ def construct_visualization_db(db_path):
             ],
         )
         conn.executemany(
-            "INSERT INTO workflow_assets VALUES (?, ?)",
-            [
-                (1, 1),
-                (1, 2),
-                (1, 3),
-                (1, 4),
-                (2, 2),
-            ],
+            "INSERT INTO workflow_assets VALUES (?, ?, ?)",
+            [(1, 1, 0), (1, 2, 1), (1, 3, 2), (1, 4, 3), (2, 2, 0)],
         )
         steps = [
             (20, "feature_extraction", "1|"),
