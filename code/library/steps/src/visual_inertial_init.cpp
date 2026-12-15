@@ -23,9 +23,9 @@ VisualInertialInit::VisualInertialInit(AssetId const imu_id, StepId const imu_da
       imu_data_id_{imu_data_id},
       imu_data_{database::ImuDataSelect(db.get(), imu_data_id, imu_id)},
       cam_id_{cam_id},
-      spline_{std::make_unique<spline::Se3Spline>(
-          database::ControlPointsSelect(db.get(), spline_id, cam_id),
-          ValueOrExit(database::SplineInfoSelect(db.get(), spline_id, cam_id), log))},
+      spline_{
+          std::make_unique<spline::Se3Spline>(database::ControlPointsSelect(db.get(), spline_id, cam_id),
+                                              ValueOrThrow(database::SplineInfoSelect(db.get(), spline_id, cam_id)))},
       num_threads_{num_threads} {}
 
 Hash VisualInertialInit::CacheKey() const {

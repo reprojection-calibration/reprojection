@@ -24,8 +24,8 @@ BundleAdjustment::BundleAdjustment(AssetId const camera_id, StepId const targets
       targets_id_{targets_id},
       num_threads_{num_threads},
       targets_{database::TargetsSelect(db.get(), targets_id, camera_id)},
-      camera_info_{ValueOrExit(database::CameraInfoSelect(db.get(), camera_info_id, camera_id), log)},
-      intrinsic_{ValueOrExit(database::IntrinsicSelect(db.get(), intrinsic_id, camera_id), log)},
+      camera_info_{ValueOrThrow(database::CameraInfoSelect(db.get(), camera_info_id, camera_id))},
+      intrinsic_{ValueOrThrow(database::IntrinsicSelect(db.get(), intrinsic_id, camera_id))},
       camera_poses_{database::CameraPosesSelect(db.get(), camera_poses_id, camera_id)} {}
 
 Hash BundleAdjustment::CacheKey() const {

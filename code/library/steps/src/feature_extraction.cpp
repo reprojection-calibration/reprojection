@@ -27,7 +27,7 @@ FeatureExtraction::FeatureExtraction(AssetId const camera_id, std::string_view s
       image_sampler_hash_{hashing::HashArgs(serialized_image_sampler)},
       image_sampler_{image_sampler},
       show_extraction_{show_extraction},
-      target_info_{ValueOrExit(database::TargetInfoSelect(db.get(), target_info_id, target_id), log)} {}
+      target_info_{ValueOrThrow(database::TargetInfoSelect(db.get(), target_info_id, target_id))} {}
 
 Hash FeatureExtraction::CacheKey() const {
     // TODO(Jack): We should not strictly need the camera_id_ here as part of they key because the target info and

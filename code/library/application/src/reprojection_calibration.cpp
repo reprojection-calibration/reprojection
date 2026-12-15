@@ -92,7 +92,9 @@ void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, st
     RunCalibration(context, image_inputs, imu_input, db);
 }
 
-// TODO(Jack): This is extremely similar to our ValueOrExit function. We might want to refactor and only use on of them!
+// TODO(Jack): This is copy and pasted directly from `steps/src/utilities.hpp`. We should either put the method in a
+// common public header or rethink our use of the low level database level functions in the high level calibration
+// function below.
 template <typename T>
 T ValueOrThrow(std::expected<T, std::string> const& result) {
     if (not result) {
@@ -102,7 +104,7 @@ T ValueOrThrow(std::expected<T, std::string> const& result) {
     return *result;
 }
 
-// TODO(Jack): Location!
+// TODO(Jack): Location! Does this belong here? Do we manually do a comparison like this anywhere else?
 // TODO(Jack): Add an equality operator to the target info type in the feature extraction package and just use that.
 bool SameTargetInfo(TargetInfo const& lhs, TargetInfo const& rhs) {
     return lhs.target_type == rhs.target_type and lhs.height == rhs.height and lhs.width == rhs.width and
