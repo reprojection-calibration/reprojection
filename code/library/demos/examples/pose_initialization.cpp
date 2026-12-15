@@ -11,6 +11,10 @@
 
 using namespace reprojection;
 
+// TODO(Jack): This demo could use application::CalibrateFromFeatures() instead, which would remove the need for
+// TestDatabaseSetup(), TestDatabaseImageInputs() and the empty ImuInput. For that to work, the test database must
+// already contain the camera_info and target_info steps.
+
 // The first entry is for /cam0/image_raw and the second is for /cam1/image_raw
 // TODO(Jack): Should we add the image loading cache key here too? Not sure why we calculate this from the sensor name
 // separately in the testing utils.
