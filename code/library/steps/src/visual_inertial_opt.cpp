@@ -26,11 +26,11 @@ VisualInertialOpt::VisualInertialOpt(AssetId const imu_id, StepId const imu_data
       imu_data_id_{imu_data_id},
       imu_data_{database::ImuDataSelect(db.get(), imu_data_id, imu_id)},
       cam0_id_{cam0_id},
-      spline_{std::make_unique<spline::Se3Spline>(
-          database::ControlPointsSelect(db.get(), spline_id, cam0_id),
-          ValueOrExit(database::SplineInfoSelect(db.get(), spline_id, cam0_id), log))},
-      extrinsic_imu_rig_{ValueOrExit(database::ExtrinsicSelect(db.get(), vi_extrinsic_init_id, imu_id, cam0_id), log)},
-      gravity_{ValueOrExit(database::GravitySelect(db.get(), vi_extrinsic_init_id), log)},
+      spline_{
+          std::make_unique<spline::Se3Spline>(database::ControlPointsSelect(db.get(), spline_id, cam0_id),
+                                              ValueOrThrow(database::SplineInfoSelect(db.get(), spline_id, cam0_id)))},
+      extrinsic_imu_rig_{ValueOrThrow(database::ExtrinsicSelect(db.get(), vi_extrinsic_init_id, imu_id, cam0_id))},
+      gravity_{ValueOrThrow(database::GravitySelect(db.get(), vi_extrinsic_init_id))},
       num_threads_{num_threads} {
     // TODO(Jack): This loading loop is copied almost verbatim (except the optimization boolean flags and frame
     // loading). Can we avoid the copy and paste?
@@ -39,9 +39,9 @@ VisualInertialOpt::VisualInertialOpt(AssetId const imu_id, StepId const imu_data
         cam_target_ids_.emplace(cam_i.asset_id, cam_i.targets_id);
 
         auto const camera_info{
-            ValueOrExit(database::CameraInfoSelect(db.get(), cam_i.camera_info_id, cam_i.asset_id), log)};
+            ValueOrThrow(database::CameraInfoSelect(db.get(), cam_i.camera_info_id, cam_i.asset_id))};
         auto const intrinsic{
-            ValueOrExit(database::IntrinsicSelect(db.get(), cam_i.bundle_adjustment_id, cam_i.asset_id), log)};
+            ValueOrThrow(database::IntrinsicSelect(db.get(), cam_i.bundle_adjustment_id, cam_i.asset_id))};
         auto const targets{database::TargetsSelect(db.get(), cam_i.targets_id, cam_i.asset_id)};
 
         // WARN(Jack): This is a super hack! What this does is protect us against the monocular camera case where the
@@ -52,8 +52,7 @@ VisualInertialOpt::VisualInertialOpt(AssetId const imu_id, StepId const imu_data
             extrinsic = Extrinsic(cam_i.asset_id, cam0_id_, Array6d::Zero());
         } else {
             // LCOV_EXCL_START
-            extrinsic =
-                ValueOrExit(database::ExtrinsicSelect(db.get(), stereo_rig_opt_id, cam_i.asset_id, cam0_id_), log);
+            extrinsic = ValueOrThrow(database::ExtrinsicSelect(db.get(), stereo_rig_opt_id, cam_i.asset_id, cam0_id_));
             // LCOV_EXCL_STOP
         }
 
@@ -63,13 +62,15 @@ VisualInertialOpt::VisualInertialOpt(AssetId const imu_id, StepId const imu_data
 }
 
 Hash VisualInertialOpt::CacheKey() const {
-    Hash const initial_hash{hashing::HashArgs(imu_data_, spline_->ControlPoints(), spline_->GetTimeHandler().t0_ns_,
+    Hash const initial_hash{hashing::HashArgs(imu_id_.value, imu_data_id_.value, cam0_id_.value, imu_data_,
+                                              spline_->ControlPoints(), spline_->GetTimeHandler().t0_ns_,
                                               spline_->GetTimeHandler().delta_t_ns_, extrinsic_imu_rig_, gravity_)};
 
     // TODO(Jack): Logic copy and pasted from stereo opt step.
     // TODO(Jack): If we end up keeping the CameraProblemInput type we should add a serialize function for it directly!
-    return std::ranges::fold_left(ba_input_, initial_hash, [](Hash const& hash, auto const& camera) {
-        return hashing::HashArgs(hash, camera.camera_info, camera.intrinsic, camera.targets, camera.extrinsic,
+    return std::ranges::fold_left(ba_input_, initial_hash, [this](Hash const& hash, auto const& camera) {
+        return hashing::HashArgs(hash, camera.camera_id.value, cam_target_ids_.at(camera.camera_id).value,
+                                 camera.camera_info, camera.intrinsic, camera.targets, camera.extrinsic,
                                  camera.optimize_intrinsic, camera.optimize_extrinsic);
     });
 }

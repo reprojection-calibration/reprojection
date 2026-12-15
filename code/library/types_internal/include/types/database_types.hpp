@@ -15,13 +15,13 @@ struct AssetId {
 struct WorkflowId {
     int64_t value;
 
-    friend constexpr bool operator==(WorkflowId const&, WorkflowId const&) = default;
+    auto operator<=>(WorkflowId const&) const = default;
 };
 
 struct StepId {
     int64_t value;
 
-    friend constexpr bool operator==(StepId const&, StepId const&) = default;
+    auto operator<=>(StepId const&) const = default;
 };
 
 struct Hash {
@@ -38,7 +38,7 @@ struct Hash {
 
     std::string value;
 
-    friend constexpr bool operator==(Hash const&, Hash const&) = default;
+    auto operator<=>(Hash const&) const = default;
 };
 
 struct Name {
@@ -53,7 +53,7 @@ struct Name {
 
     std::string value;
 
-    friend constexpr bool operator==(Name const&, Name const&) = default;
+    auto operator<=>(Name const&) const = default;
 };
 
 enum class AssetType { Camera, Imu, Target };

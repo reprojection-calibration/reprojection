@@ -15,17 +15,18 @@ auto const log{logging::Get("steps")};
 }
 
 CalibrationContext InitializeCalibration(toml::table const& cfg_table, SqlitePtr const db) {
-    config::Config const cfg{config::Config::Parse(cfg_table)};
-    CalibrationAssets const assets{CreateCalibrationAssets(cfg, db)};
-    InsertAssetGroups(assets, db);
+    config::Config const config{config::Config::Parse(cfg_table)};
+    CalibrationAssets const assets{CreateCalibrationAssets(config, db)};
 
-    // ERROR(Jack): We hardcode the workflow type here but we should just remove the workflow type entirely!!!
+    return CreateCalibrationContext(config.application, assets, db);
+}
+
+CalibrationContext CreateCalibrationContext(config::Config::Application const& application,
+                                            CalibrationAssets const& assets, SqlitePtr const db) {
+    InsertAssetGroups(assets, db);
     WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::Cam, assets.All())};
 
-    log->info("\033[32m{{'workflow': {{'id': {}}}, 'config': {}}}\033[0m", workflow_id.value,
-              logging::ToOneLineJson(cfg_table));
-
-    return {cfg.application, assets, workflow_id};
+    return {application, assets, workflow_id};
 }
 
 CalibrationAssets CreateCalibrationAssets(config::Config const& cfg, SqlitePtr const db) {
@@ -33,19 +34,18 @@ CalibrationAssets CreateCalibrationAssets(config::Config const& cfg, SqlitePtr c
 
     // Add all the cameras.
     for (auto const& camera : cfg.cameras) {
-        AssetId const camera_id{
-            database::GetOrCreateAsset(db.get(), AssetType::Camera, camera.index, camera.sensor_name)};
+        AssetId const camera_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, camera.sensor_name)};
         assets.cameras.push_back({camera_id, camera});
     }
 
     // Add the target.
     // TODO(Jack): Add ability to pass/add a name from the user config.
-    AssetId const target_id{database::GetOrCreateAsset(db.get(), AssetType::Target, 0, "target")};
+    AssetId const target_id{database::GetOrCreateAsset(db.get(), AssetType::Target, "target")};
     assets.target = {target_id, cfg.target};
 
     // Add the imu if it exists.
     if (cfg.imu) {
-        AssetId const imu_id{database::GetOrCreateAsset(db.get(), AssetType::Imu, 0, Name{cfg.imu->sensor_name})};
+        AssetId const imu_id{database::GetOrCreateAsset(db.get(), AssetType::Imu, Name{cfg.imu->sensor_name})};
         assets.imu = {imu_id, *cfg.imu};
     }
 
@@ -66,7 +66,8 @@ void InsertAssetGroups(CalibrationAssets const& assets, SqlitePtr const db) {
         database::AssetGroupInsert(db.get(), {asset_id});
     }
 
-    // Add all camera pairs - used in cam-cam extrinsic initialization (at minimum).
+    // Add the entire camera group and all camera pairs - used in cam-cam extrinsic initialization (at minimum).
+    database::AssetGroupInsert(db.get(), assets.AllCameras());
     for (auto const& camera_id_b : assets.cameras | std::views::drop(1)) {
         // WARN(Jack): Hardcoded importance of the first camera!
         auto const& camera_id_a{assets.cameras.front()};

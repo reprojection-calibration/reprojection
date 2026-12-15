@@ -21,7 +21,7 @@ IntrinsicInit::IntrinsicInit(AssetId const camera_id, std::optional<double> cons
     : camera_id_{camera_id},
       focal_length_{focal_length},
       num_threads_{num_threads},
-      camera_info_{ValueOrExit(database::CameraInfoSelect(db.get(), camera_info_id, camera_id), log)},
+      camera_info_{ValueOrThrow(database::CameraInfoSelect(db.get(), camera_info_id, camera_id))},
       targets_{database::TargetsSelect(db.get(), targets_id, camera_id)} {}
 
 Hash IntrinsicInit::CacheKey() const {

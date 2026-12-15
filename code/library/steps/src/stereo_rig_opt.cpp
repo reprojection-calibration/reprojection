@@ -29,12 +29,12 @@ StereoRigOpt::StereoRigOpt(AssetId const cam0_id, std::vector<CamStageIds> const
         }
 
         auto const camera_info{
-            ValueOrExit(database::CameraInfoSelect(db.get(), cam_i.camera_info_id, cam_i.asset_id), log)};
+            ValueOrThrow(database::CameraInfoSelect(db.get(), cam_i.camera_info_id, cam_i.asset_id))};
         auto const intrinsic{
-            ValueOrExit(database::IntrinsicSelect(db.get(), cam_i.bundle_adjustment_id, cam_i.asset_id), log)};
+            ValueOrThrow(database::IntrinsicSelect(db.get(), cam_i.bundle_adjustment_id, cam_i.asset_id))};
         auto const targets{database::TargetsSelect(db.get(), cam_i.targets_id, cam_i.asset_id)};
         auto const extrinsic{
-            ValueOrExit(database::ExtrinsicSelect(db.get(), extrinsic_init_id, cam_i.asset_id, cam0_id_), log)};
+            ValueOrThrow(database::ExtrinsicSelect(db.get(), extrinsic_init_id, cam_i.asset_id, cam0_id_))};
 
         ba_input_.emplace_back(CameraProblemInput{cam_i.asset_id, camera_info, intrinsic, targets, extrinsic.se3_a_b,
                                                   false, not is_reference_cam});
@@ -42,11 +42,12 @@ StereoRigOpt::StereoRigOpt(AssetId const cam0_id, std::vector<CamStageIds> const
 }
 
 Hash StereoRigOpt::CacheKey() const {
-    Hash const initial_hash{hashing::HashArgs(rig_poses_, approx_sync_delta_ns_)};
+    Hash const initial_hash{hashing::HashArgs(cam0_id_.value, rig_poses_, approx_sync_delta_ns_)};
 
     // TODO(Jack): If we end up keeping the CameraProblemInput type we should add a serialize function for it directly!
-    return std::ranges::fold_left(ba_input_, initial_hash, [](Hash const& hash, auto const& camera) {
-        return hashing::HashArgs(hash, camera.camera_info, camera.intrinsic, camera.targets, camera.extrinsic,
+    return std::ranges::fold_left(ba_input_, initial_hash, [this](Hash const& hash, auto const& camera) {
+        return hashing::HashArgs(hash, camera.camera_id.value, cam_target_ids_.at(camera.camera_id).value,
+                                 camera.camera_info, camera.intrinsic, camera.targets, camera.extrinsic,
                                  camera.optimize_intrinsic, camera.optimize_extrinsic);
     });
 }

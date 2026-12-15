@@ -12,8 +12,7 @@
 #include "testing_mocks/data_generators.hpp"
 #include "testing_utilities/constants.hpp"
 #include "testing_utilities/database_setup_utils.hpp"
-// cppcheck-suppress missingInclude
-#include "testing_utilities/generated/calibration_config.hpp"
+#include "testing_utilities/generated/calibration_config.hpp"  // cppcheck-suppress missingInclude
 #include "testing_utilities/temporary_file.hpp"
 
 using namespace reprojection;
@@ -59,62 +58,23 @@ TEST(ApplicationReprojectionCalibration, TestParseSensors) {
     EXPECT_EQ(*sensors.imu_name, "/imu0");
 }
 
-// TODO(Jack): Copy and pasted from the steps test fixture in large part! We should move this to a common testing
-// utility and use it in both places.
-std::tuple<StepId, ImageSamples> InsertExtractedTargets(AssetId const camera_id, CameraInfo const& camera_info,
-                                                        Intrinsic const& intrinsic, SqlitePtr db) {
-    // WARN(Jack): If we add the imu data generation here make sure to use a common duration across both data generation
-    // calls!
-    auto const [targets, _]{testing_mocks::GenerateMvgData(camera_info, intrinsic, 11, 2)};
-
-    // Initialize empty image data using the target timestamps and then write them to the db to satisfy the foreign
-    // key constraint.
-    ImageSamples const images{[&targets] {
-        ImageSamples images;
-        for (auto const timestamp_ns : targets | std::views::keys) {
-            images.emplace(timestamp_ns, ImageBuffer{});
-        }
-        return images;
-    }()};
-    auto const step_id{database::GetOrCreateStep(db.get(), StepType::FeatureExtraction, "").first};
-    database::ImagesInsert(db.get(), step_id, camera_id, images);
-
-    database::TargetsInsert(db.get(), step_id, step_id, camera_id, targets);
-
-    return {step_id, images};
-}
-
-// TODO(Jack): There is a lot of logic here copied from the steps test fixture! The basic idea of what we are trying to
-// do is setup test data for two cameras (one pinhole and one double sphere). We should be able to use the same
-// implementation for both the steps and here!
 TEST(ApplicationReprojectionCalibration, TestCalibrate) {
-    toml::table config{toml::parse(testing_utilities::calibration_config)};
-    config["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
+    toml::table cfg_table{toml::parse(testing_utilities::calibration_config)};
+    cfg_table["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
 
     auto db{database::OpenCalibDb(":memory:", true)};
-    steps::CalibrationContext const context{steps::InitializeCalibration(config, db)};
+    steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
 
     std::vector<testing_utilities::CameraTestData> camera_test_data;
-    for (size_t i{0}; i < std::size(context.assets.cameras); ++i) {
-        auto const& camera{context.assets.cameras.at(i)};
+    for (auto const& camera : context.assets.cameras) {
         CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
+        Intrinsic const intrinsic{testing_utilities::GetTestIntrinsic(camera_info.camera_model)};
 
-        // TODO(Jack): Copy and pasted hardcoded/hacked logic!
-        Intrinsic intrinsic;
-        if (camera_info.camera_model == CameraModel::DoubleSphere) {
-            intrinsic = {testing_utilities::double_sphere_intrinsics};
-        } else if (camera_info.camera_model == CameraModel::Pinhole) {
-            intrinsic = {testing_utilities::pinhole_intrinsics};
-        } else {
-            throw std::runtime_error{std::format("Camera model {} not found!", ToString(camera_info.camera_model))};
-        }
+        auto const [targets, _]{testing_mocks::GenerateMvgData(camera_info, intrinsic, 11, 2)};
+        StepId const targets_id{testing_utilities::InsertExtractedTargets(camera.id, targets, db)};
 
-        auto const [targets_id, image_samples]{InsertExtractedTargets(camera.id, camera_info, intrinsic, db)};
-
-        // WARN(Jack): If the camera info cache key calculation method changes then we will need to update this here
-        // too (specifically the call to HashArguments())!
-        // TODO(Jack): We hash the sensor name here twice and again in the TestDatabaseImageInputs(). This makes it hard
-        // to keep the code up to date and duplicates information. Can we centralize this?
+        // WARN(Jack): These cache key calculations must match the implementations of the corresponding steps. This is
+        // hard to maintain.
         camera_test_data.push_back({
             camera_info,
             hashing::HashArgs(camera.id.value, hashing::HashArgs(camera.config.sensor_name),
@@ -125,10 +85,49 @@ TEST(ApplicationReprojectionCalibration, TestCalibrate) {
         });
     }
 
+    // TODO(Jack): Add visual-inertial calibration!
     testing_utilities::TestDatabaseSetup(context.assets.cameras, camera_test_data, db);
-
     ImageInputs const image_inputs{testing_utilities::TestDatabaseImageInputs(context.assets.cameras)};
+    ASSERT_NO_THROW(application::Calibrate(cfg_table, image_inputs, std::nullopt, db));
+    EXPECT_NO_THROW(application::Calibrate(cfg_table, image_inputs, std::nullopt, db));
+}
 
-    // TODO(Jack): Also enable to trigger imu calibration!
-    EXPECT_NO_THROW(application::Calibrate(config, image_inputs, std::nullopt, db));
+TEST(ApplicationReprojectionCalibration, TestCalibrateFromFeatures) {
+    toml::table cfg_table{toml::parse(testing_utilities::calibration_config)};
+    cfg_table["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
+
+    // ERROR(Jack): The "pre feature extracted" calibration function treats the IMU configuration differently. If the
+    // IMU is in the configuration then it expects an IMU calibration te be doable. This is different than the basic
+    // calibration function which requires both the configuration and IMU source to be available. Therefore, we remove
+    // the IMU config from the table here so it does not trigger that path.
+    // TODO(Jack): Add IMU data to both calibration tests so we can run that part too!
+    cfg_table.erase("imu");
+
+    auto db{database::OpenCalibDb(":memory:", true)};
+    steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
+
+    auto const& target_asset{context.assets.target};
+    StepId const target_info_id{testing_utilities::InsertTargetInfo(target_asset.id, target_asset.config, db)};
+    application::SelectedTarget const target{target_asset.id.value, target_info_id.value};
+
+    std::map<std::string, application::SelectedCamera> cameras;
+    for (auto const& camera : context.assets.cameras) {
+        CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
+        Intrinsic const intrinsic{testing_utilities::GetTestIntrinsic(camera_info.camera_model)};
+
+        auto const [targets, _]{testing_mocks::GenerateMvgData(camera_info, intrinsic, 11, 2)};
+        StepId const targets_id{testing_utilities::InsertExtractedTargets(camera.id, targets, db)};
+        StepId const camera_info_id{testing_utilities::InsertCameraInfo(camera.id, camera_info, db)};
+
+        cameras.emplace(camera.config.sensor_name, application::SelectedCamera{
+                                                       .asset_id = camera.id.value,
+                                                       .camera_info_step_id = camera_info_id.value,
+                                                       .feature_extraction_step_id = targets_id.value,
+                                                   });
+    }
+
+    // TODO(Jack): Add visual-inertial calibration!
+    application::SelectedCalibration const selection{target, cameras, std::nullopt};
+    ASSERT_NO_THROW(application::CalibrateFromFeatures(cfg_table, selection, db));
+    EXPECT_NO_THROW(application::CalibrateFromFeatures(cfg_table, selection, db));
 }

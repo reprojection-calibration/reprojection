@@ -15,6 +15,7 @@ TEST(ApplicationInitializeWorkflow, TestHappyPath) {
     // TODO(Jack): We could also test the specific assets ids but that is not really an invariant we need/want to
     // enforce, that is in an implementaiton detail.
     steps::CalibrationContext const result{steps::InitializeCalibration(cfg_table, db)};
+
     EXPECT_EQ(std::size(result.assets.All()), 4);
     EXPECT_TRUE(result.assets.imu.has_value());
     EXPECT_EQ(result.workflow_id.value, 1);

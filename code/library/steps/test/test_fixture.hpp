@@ -8,6 +8,7 @@
 #include "steps/initialize_workflow.hpp"
 #include "testing_mocks/data_generators.hpp"
 #include "testing_utilities/constants.hpp"
+#include "testing_utilities/database_setup_utils.hpp"
 #include "types/physics_constants.hpp"
 
 using namespace reprojection;
@@ -18,91 +19,47 @@ class StepTestFixture : public ::testing::Test {
         // NOTE(Jack): Here we manually edit the second camera to be a pinhole camera so that way we do not have two
         // cameras with the exact same data! That could interfere with cache hits if the data is the exact same across
         // the two sensors.
-        toml::table config{toml::parse(testing_utilities::calibration_config)};
-        config["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
+        toml::table cfg_table{toml::parse(testing_utilities::calibration_config)};
+        cfg_table["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
 
-        context_ = steps::InitializeCalibration(config, db_);
+        config::Config const config{config::Config::Parse(cfg_table)};
+        steps::CalibrationAssets const assets{steps::CreateCalibrationAssets(config, db_)};
+        context_ = steps::CreateCalibrationContext(config.application, assets, db_);
     }
 
     StepId InsertCameraInfo(AssetId const camera_id) {
         auto const camera{GetCamera(camera_id)};
         CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
 
-        StepId const step_id{database::GetOrCreateStep(db_.get(), StepType::CameraInfo, "").first};
-        database::CameraInfoInsert(db_.get(), step_id, camera.id, camera_info);
-
-        return step_id;
+        return testing_utilities::InsertCameraInfo(camera_id, camera_info, db_);
     }
 
     StepId InsertTargetInfo() {
-        auto const target{context_.assets.target};
-        // TODO(Jack): We need a constructor to to this! This is copy and pasted here from the step itself...
-        TargetInfo const target_info{target.config.target_type, target.config.size[0], target.config.size[1],
-                                     target.config.unit_dimension, target.config.asymmetric};
+        auto const& target{context_.assets.target};
 
-        StepId const step_id{database::GetOrCreateStep(db_.get(), StepType::TargetInfo, "").first};
-        database::TargetInfoInsert(db_.get(), step_id, target.id, target_info);
-
-        return step_id;
+        return testing_utilities::InsertTargetInfo(target.id, target.config, db_);
     }
 
     StepId InsertImages(AssetId const camera_id, ImageSamples const& images) {
-        auto const step_id{database::GetOrCreateStep(db_.get(), StepType::FeatureExtraction, "").first};
-        database::ImagesInsert(db_.get(), step_id, camera_id, images);
-
-        return step_id;
+        return testing_utilities::InsertImages(camera_id, images, db_);
     }
 
     StepId InsertExtractedTargets(AssetId const camera_id) {
         auto const camera{GetCamera(camera_id)};
         CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
-
-        Intrinsic intrinsic;
-        if (camera_info.camera_model == CameraModel::DoubleSphere) {
-            intrinsic = {testing_utilities::double_sphere_intrinsics};
-
-        } else if (camera_info.camera_model == CameraModel::Pinhole) {
-            intrinsic = {testing_utilities::pinhole_intrinsics};
-        } else {
-            // LCOV_EXCL_START
-            throw std::runtime_error{std::format("Camera model {} not found!", ToString(camera_info.camera_model))};
-            // LCOV_EXCL_STOP
-        }
+        Intrinsic const intrinsic{testing_utilities::GetTestIntrinsic(camera_info.camera_model)};
 
         auto const [targets,
                     _]{testing_mocks::GenerateMvgData(camera_info, intrinsic, timing_.duration_s, timing_.camera_hz)};
+        StepId const targets_id{testing_utilities::InsertExtractedTargets(camera.id, targets, db_)};
 
-        // Initialize empty image data using the target timestamps and then write them to the db to satisfy the foreign
-        // key constraint.
-        ImageSamples const images{[&targets] {
-            ImageSamples images;
-            for (auto const timestamp_ns : targets | std::views::keys) {
-                images.emplace(timestamp_ns, ImageBuffer{});
-            }
-            return images;
-        }()};
-        StepId const step_id{InsertImages(camera.id, images)};
-
-        database::TargetsInsert(db_.get(), step_id, step_id, camera.id, targets);
-
-        return step_id;
+        return targets_id;
     }
 
     StepId InsertIntrinsic(AssetId const camera_id) {
         auto const camera{GetCamera(camera_id)};
         CameraModel const camera_model{camera.config.camera_model};
-
-        // TODO(Jack): This logic is now copy and pasted here and in the extracted target insertion!
-        Intrinsic intrinsic;
-        if (camera_model == CameraModel::DoubleSphere) {
-            intrinsic = {testing_utilities::double_sphere_intrinsics};
-        } else if (camera_model == CameraModel::Pinhole) {
-            intrinsic = {testing_utilities::pinhole_intrinsics};
-        } else {
-            // LCOV_EXCL_START
-            throw std::runtime_error{std::format("Camera model {} not found!", ToString(camera_model))};
-            // LCOV_EXCL_STOP
-        }
+        Intrinsic const intrinsic{testing_utilities::GetTestIntrinsic(camera_model)};
 
         StepId const step_id{database::GetOrCreateStep(db_.get(), StepType::BundleAdjustment, "").first};
         database::IntrinsicInsert(db_.get(), step_id, camera_id, camera_model, intrinsic);
@@ -113,18 +70,7 @@ class StepTestFixture : public ::testing::Test {
     StepId InsertPoses(AssetId const camera_id, StepId const target_step_id) {
         auto const camera{GetCamera(camera_id)};
         CameraInfo const camera_info{camera.config.camera_model, testing_utilities::image_bounds};
-
-        // TODO(Jack): Logic is now repeated three times!
-        Intrinsic intrinsic;
-        if (camera_info.camera_model == CameraModel::DoubleSphere) {
-            intrinsic = {testing_utilities::double_sphere_intrinsics};
-        } else if (camera_info.camera_model == CameraModel::Pinhole) {
-            intrinsic = {testing_utilities::pinhole_intrinsics};
-        } else {
-            // LCOV_EXCL_START
-            throw std::runtime_error{std::format("Camera model {} not found!", ToString(camera_info.camera_model))};
-            // LCOV_EXCL_STOP
-        }
+        Intrinsic const intrinsic{testing_utilities::GetTestIntrinsic(camera_info.camera_model)};
 
         auto const [_, poses]{
             testing_mocks::GenerateMvgData(camera_info, intrinsic, timing_.duration_s, timing_.camera_hz)};

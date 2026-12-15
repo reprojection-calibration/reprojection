@@ -55,6 +55,7 @@ set(SQL_FILES
         target_info_insert.sql
         target_info_select.sql
         target_info_table.sql
+        workflow_assets_delete.sql
         workflow_assets_insert.sql
         workflow_assets_table.sql
         workflow_steps_table.sql
@@ -129,8 +130,10 @@ set(TEST_LINK_LIBRARIES
 )
 
 set(TESTS
+        src/db_semantics.test.cpp
         src/serialization.test.cpp
         src/toml_converters.test.cpp
+        src/sqlite_helpers.test.cpp
         test/calib_db.test.cpp
         test/sqlite_exception.test.cpp
 )

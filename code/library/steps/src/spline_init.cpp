@@ -32,10 +32,12 @@ SplineInit::SplineInit(CamStageIds const& cam, SqlitePtr const db)
       camera_poses_{database::CameraPosesSelect(db.get(), cam.pose_init_id, cam.asset_id)},
       targets_id_{cam.targets_id},
       targets_{database::TargetsSelect(db.get(), cam.targets_id, cam.asset_id)},
-      camera_info_{ValueOrExit(database::CameraInfoSelect(db.get(), cam.camera_info_id, cam.asset_id), log)},
-      intrinsic_{ValueOrExit(database::IntrinsicSelect(db.get(), cam.bundle_adjustment_id, cam.asset_id), log)} {}
+      camera_info_{ValueOrThrow(database::CameraInfoSelect(db.get(), cam.camera_info_id, cam.asset_id))},
+      intrinsic_{ValueOrThrow(database::IntrinsicSelect(db.get(), cam.bundle_adjustment_id, cam.asset_id))} {}
 
-Hash SplineInit::CacheKey() const { return hashing::HashArgs(camera_poses_, targets_, camera_info_, intrinsic_); }
+Hash SplineInit::CacheKey() const {
+    return hashing::HashArgs(camera_id_.value, targets_id_.value, camera_poses_, targets_, camera_info_, intrinsic_);
+}
 
 void SplineInit::Execute(StepId const step_id, SqlitePtr const db) const {
     auto const aligned_camera_poses{calibration::AlignRotations(camera_poses_)};

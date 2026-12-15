@@ -28,17 +28,18 @@ StereoRigInit::StereoRigInit(AssetId const cam0_id, uint64_t const approx_sync_d
 }
 
 Hash StereoRigInit::CacheKey() const {
-    Hash const initial_hash{hashing::HashArgs(approx_sync_delta_ns_)};
+    Hash const initial_hash{hashing::HashArgs(cam0_id_.value, approx_sync_delta_ns_)};
 
-    // Only hash the frame pose values so we are not dependent on the camera asset ids.
-    return std::ranges::fold_left(cam_frames_ | std::views::values, initial_hash,
-                                  [](Hash const& hash, auto const& frames) { return hashing::HashArgs(hash, frames); });
+    return std::ranges::fold_left(cam_frames_, initial_hash, [](Hash const& hash, auto const& entry) {
+        auto const& [asset_id, frames]{entry};
+        return hashing::HashArgs(hash, asset_id.value, frames);
+    });
 }
 
 void StereoRigInit::Execute(StepId step_id, SqlitePtr db) const {
-    // NOTE(Jack): Iterate over the the cam0 paired with all cameras. Remember we are working with a tree here not a
+    // NOTE(Jack): Iterate over the cam0 paired with all cameras. Remember we are working with a tree here not a
     // chain! Also don't forget that when cam0 pais with itself it better produce the identity transform! This is a
-    // little redundant but it then eliminates the need for special logic around the reference camera case.
+    // little redundant, but it then eliminates the need for special logic around the reference camera case.
     std::vector<Extrinsic> log_data;
     for (auto const& cam_a_id : cam_frames_ | std::views::keys) {
         Array6d const se3_a_b{calibration::StereoExtrinsicInit(cam_frames_.at(cam_a_id), cam_frames_.at(cam0_id_),

@@ -39,7 +39,7 @@ TEST_F(PoseInitFixture, TestPoseInitStep) {
     steps::PoseInit const step{camera_id_, targets_id_, camera_info_id_, intrinsics_id_, db_};
     EXPECT_EQ(step.Type(), StepType::PoseInit);
     EXPECT_EQ(step.Assets(), std::vector{camera_id_});
-    EXPECT_EQ(step.CacheKey().value, "723245d956786cad6abadb69629b5bccc8db6596c0864a6c77380c9f818351a1");
+    EXPECT_EQ(step.CacheKey().value, "246a9e9c0cc56025457ee76156803ef2be9357562f97d8abd92778beb7c75158");
 
     auto const [step_id, _]{database::GetOrCreateStep(db_.get(), StepType::PoseInit, "")};
     EXPECT_NO_THROW(step.Execute(step_id, db_));

@@ -3,22 +3,14 @@
 #include <ranges>
 
 #include "config/config_parse.hpp"
+#include "database/calib_db.hpp"
 #include "logging/logging.hpp"
-#include "steps/bundle_adjustment.hpp"
 #include "steps/camera_info.hpp"
 #include "steps/feature_extraction.hpp"
 #include "steps/imu_data_loading.hpp"
-#include "steps/initialize_workflow.hpp"
-#include "steps/intrinsic_init.hpp"
-#include "steps/pose_init.hpp"
-#include "steps/spline_init.hpp"
-#include "steps/step_runner.hpp"
-#include "steps/stereo_rig_init.hpp"
-#include "steps/stereo_rig_opt.hpp"
 #include "steps/target_info.hpp"
-#include "steps/visual_inertial_init.hpp"
-#include "steps/visual_inertial_opt.hpp"
 
+#include "calibration.hpp"
 #include "io.hpp"
 
 namespace reprojection::application {
@@ -50,8 +42,6 @@ namespace reprojection::application {
 
 namespace {
 
-// We get a name conflict here with some math functions if we just use 'log' like we normally do, so prepend a
-// underscore.
 auto const log{logging::Get("application")};
 
 }  // namespace
@@ -95,126 +85,143 @@ Sensors ParseSensors(toml::table const& cfg_table) {
     return Sensors{camera_names, imu_name};
 }
 
-std::vector<CamStageIds> CamStages(steps::CalibrationContext const& context, StepId const& target_info_id,
-                                   ImageInputs const& image_inputs, SqlitePtr const db) {
-    std::vector<CamStageIds> camera_calibrations;
-    for (auto const& camera : context.assets.cameras) {
-        log->info("\033[35m{{'stage': 'single_cam', 'asset': {}}}\033[0m", camera);
-
-        // NOTE(Jack): The first image in the sampler will get used by the camera info step, and be written to the
-        // database as a reference image. I believe that this image is then gone from the image sampler and will not
-        // have features extracted from it. That means if we have n images, that we only will run feature extraction on
-        // n-1 images.
-        // WARN(Jack): The first image will have a different step_id than the images that go through feature extraction!
-        // Does that matter? The first frame is kind of a throw away frame anyway.
-        ImageInput const& image_input{image_inputs.at(camera.config.sensor_name)};
-
-        steps::CameraInfoStep const camera_info{camera.id, image_input.signature, image_input.source,
-                                                camera.config.camera_model};
-        StepId const camera_info_id{RunStep<steps::CameraInfoStep>(context.workflow_id, camera_info, db)};
-
-        steps::FeatureExtraction const feature_extraction{camera.id,
-                                                          image_input.signature,
-                                                          image_input.source,
-                                                          context.application.show_extraction,
-                                                          target_info_id,
-                                                          context.assets.target.id,
-                                                          db};
-        StepId const targets_id{RunStep<steps::FeatureExtraction>(context.workflow_id, feature_extraction, db)};
-
-        steps::IntrinsicInit const intrinsic_init{
-            camera.id, camera.config.focal_length, context.application.threads, camera_info_id, targets_id, db};
-        StepId const intrinsic_init_id{RunStep<steps::IntrinsicInit>(context.workflow_id, intrinsic_init, db)};
-
-        steps::PoseInit const pose_init{camera.id, targets_id, camera_info_id, intrinsic_init_id, db};
-        StepId const pose_init_id{RunStep<steps::PoseInit>(context.workflow_id, pose_init, db)};
-
-        steps::BundleAdjustment const bundle_adjustment{
-            camera.id, targets_id, context.application.threads, camera_info_id, intrinsic_init_id, pose_init_id, db};
-        StepId const bundle_adjustment_id{RunStep<steps::BundleAdjustment>(context.workflow_id, bundle_adjustment, db)};
-
-        camera_calibrations.push_back({camera.id, camera_info_id, targets_id, pose_init_id, bundle_adjustment_id});
-    }
-
-    return camera_calibrations;
-}  // LCOV_EXCL_LINE
-
 void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input,
                SqlitePtr const db) {
     steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
 
-    // Only one target is allowed.
-    steps::TargetInfoStep const target_info{context.assets.target.id, context.assets.target.config};
-    StepId const target_info_id{RunStep<steps::TargetInfoStep>(context.workflow_id, target_info, db)};
+    RunCalibration(context, image_inputs, imu_input, db);
+}
 
-    std::vector const cam_stages{CamStages(context, target_info_id, image_inputs, db)};
+// TODO(Jack): This is copy and pasted directly from `steps/src/utilities.hpp`. We should either put the method in a
+// common public header or rethink our use of the low level database level functions in the high level calibration
+// function below.
+template <typename T>
+T ValueOrThrow(std::expected<T, std::string> const& result) {
+    if (not result) {
+        throw std::runtime_error(result.error());  // LCOV_EXCL_LINE
+    }
 
-    // TODO(Jack): What is better, 'cam0' or 'reference_cam'?
-    // NOTE(Jack): We arbitrarily choose the first camera as the reference camera. This is an open point!
-    auto const& cam0{cam_stages.front()};
+    return *result;
+}
 
-    bool const is_multicam{std::size(context.assets.cameras) > 1};
+// TODO(Jack): Location! Does this belong here? Do we manually do a comparison like this anywhere else?
+// TODO(Jack): Add an equality operator to the target info type in the feature extraction package and just use that.
+bool SameTargetInfo(TargetInfo const& lhs, TargetInfo const& rhs) {
+    return lhs.target_type == rhs.target_type and lhs.height == rhs.height and lhs.width == rhs.width and
+           lhs.unit_dimension == rhs.unit_dimension and lhs.asymmetric == rhs.asymmetric;
+}
 
-    // ERROR(Jack): What happens if its a mono-camera setup and the stereo_rig_opt_id is never set??? We need to handle
-    // the identity case better! We currently handle this manually in VisualInertialOpt() but that solution does not
-    // scale!
-    StepId stereo_rig_opt_id{-1};
-    if (is_multicam) {
-        log->info("\033[35m{{'stage': 'multi_cam', 'assets': {}}}\033[0m", context.assets.cameras);
+void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db) {
+    config::Config const config{config::Config::Parse(cfg_table)};
+    // TODO(Jack): This can write to the database before validation. If the config names a sensor that does not exist in
+    // the database, CreateCalibrationAssets() inserts a new asset for it. The selected asset id check below then
+    // throws, but the new asset row is left behind. It would be nice if we could eliminate this corrupting path.
+    steps::CalibrationAssets const assets{steps::CreateCalibrationAssets(config, db)};
 
-        steps::StereoRigInit const stereo_rig_init{cam0.asset_id, context.application.approx_sync_delta_ns, cam_stages,
-                                                   db};
-        StepId const stereo_rig_init_id{RunStep<steps::StereoRigInit>(context.workflow_id, stereo_rig_init, db)};
+    // Target
+    auto const& target{assets.target};
+    if (AssetId{selection.target.asset_id} != target.id) {
+        throw std::runtime_error(                                                  // LCOV_EXCL_LINE
+            "Selected target asset does not match the configured target asset.");  // LCOV_EXCL_LINE
+    }
 
-        steps::StereoRigOpt const stereo_rig_opt{cam0.asset_id,
-                                                 cam_stages,
-                                                 stereo_rig_init_id,
-                                                 context.application.threads,
-                                                 context.application.approx_sync_delta_ns,
-                                                 db};
-        stereo_rig_opt_id = RunStep<steps::StereoRigOpt>(context.workflow_id, stereo_rig_opt, db);
+    // TODO(Jack): If one day we use the native target info type in the config we can remove `target_info_config` below.
+    StepId const target_info_step_id{selection.target.target_info_step_id};
+    TargetInfo const target_info{ValueOrThrow(database::TargetInfoSelect(db.get(), target_info_step_id, target.id))};
+    TargetInfo const target_info_config{target.config.target_type, target.config.size[0], target.config.size[1],
+                                        target.config.unit_dimension, target.config.asymmetric};
+    if (not SameTargetInfo(target_info, target_info_config)) {
+        throw std::runtime_error("Target configuration does not match configuration.");  // LCOV_EXCL_LINE
+    }
 
-        // TODO(Jack): Should we be using the rig poses here for the cam-imu extrinsic calibration? I think so.
+    std::map<StepId, Hash> cache_keys;
+
+    steps::TargetInfoStep const target_info_step{target.id, target.config};
+    cache_keys.emplace(target_info_step_id, target_info_step.CacheKey());
+
+    // Cameras
+    ImageInputs image_inputs;
+    for (auto const& [cam_id, cam_config] : assets.cameras) {
+        auto const selected_it{selection.cameras.find(cam_config.sensor_name)};
+        if (selected_it == std::cend(selection.cameras) or AssetId{selected_it->second.asset_id} != cam_id) {
+            throw std::runtime_error(                                                               // LCOV_EXCL_LINE
+                std::format("Invalid camera selection for sensor '{}'.", cam_config.sensor_name));  // LCOV_EXCL_LINE
+        }
+        StepId const camera_info_step_id{selected_it->second.camera_info_step_id};
+        CameraInfo const camera_info{ValueOrThrow(database::CameraInfoSelect(db.get(), camera_info_step_id, cam_id))};
+        if (camera_info.camera_model != cam_config.camera_model) {
+            throw std::runtime_error(                                                            // LCOV_EXCL_LINE
+                std::format("Camera model mismatch for sensor '{}'.", cam_config.sensor_name));  // LCOV_EXCL_LINE
+        }
+
+        // TODO(Jack): Is zero extracted targets really a reason to throw? Maybe we should check for the absence of
+        // images instead.
+        StepId const feature_extraction_step_id{selected_it->second.feature_extraction_step_id};
+        if (std::empty(database::TargetsSelect(db.get(), feature_extraction_step_id, cam_id))) {
+            throw std::runtime_error(std::format("No extracted targets available for sensor '{}'.",  // LCOV_EXCL_LINE
+                                                 cam_config.sensor_name));                           // LCOV_EXCL_LINE
+        }
+
+        // NOTE(Jack): Synthetic image source signature to trigger cache hits for the selected camera info and feature
+        // extraction steps without requiring access to the original images.
+        ImageSampler const image_sampler{[]() -> std::invoke_result_t<ImageSampler> {
+            throw std::runtime_error(                                                     // LCOV_EXCL_LINE
+                "Unexpected image request during calibration from extracted features.");  // LCOV_EXCL_LINE
+        }};
+        std::string const signature{std::format("precomputed:{}:{}:{}", feature_extraction_step_id.value,
+                                                camera_info.bounds.u_max, camera_info.bounds.v_max)};
+        auto const [it, _]{image_inputs.emplace(cam_config.sensor_name, ImageInput{image_sampler, signature})};
+        ImageInput const& image_input{it->second};
+
+        steps::CameraInfoStep const camera_info_step{cam_id, image_input.signature, image_input.source,
+                                                     cam_config.camera_model};
+        cache_keys.emplace(camera_info_step_id, camera_info_step.CacheKey());
+
+        steps::FeatureExtraction const feature_extraction_step{
+            cam_id, image_input.signature, image_input.source, false, target_info_step_id, target.id, db};
+        cache_keys.emplace(feature_extraction_step_id, feature_extraction_step.CacheKey());
     }
 
     // TODO(Jack): Find a way to get this to run in a unit test! I think we could do this with the data generation
     // functions we have!
     // LCOV_EXCL_START
+    std::optional<ImuInput> imu_input;
+    if (assets.imu.has_value()) {
+        if (not selection.imu.has_value()) {
+            throw std::runtime_error(std::format("No IMU input provided for configured sensor '{}'.",
+                                                 assets.imu->config.sensor_name));  // LCOV_EXCL_LINE
+        }
 
-    bool const has_imu{context.assets.imu.has_value() && imu_input.has_value()};
-    if (has_imu) {
-        auto const imu_id{context.assets.imu->id};
-        // WARN(Jack): Again hardcoding here that the first camera is the reference camera!
-        log->info("\033[35m{{'stage': 'cam_imu', 'assets': [{}, {{'sensor_name': '{}', 'asset_id': {}}}]}}\033[0m",
-                  *context.assets.cameras.begin(), context.assets.imu->config.sensor_name, imu_id.value);
+        AssetId const imu_id{assets.imu->id};
+        if (AssetId{selection.imu->asset_id} != imu_id) {
+            throw std::runtime_error(
+                std::format("Provided IMU asset id {} does not match the configured IMU '{}' (asset id {}).",
+                            selection.imu->asset_id, assets.imu->config.sensor_name, imu_id.value));  // LCOV_EXCL_LINE
+        }
+
+        StepId const imu_data_step_id{selection.imu->imu_data_step_id};
+        if (std::empty(database::ImuDataSelect(db.get(), imu_data_step_id, imu_id))) {
+            throw std::runtime_error("No IMU data available.");  // LCOV_EXCL_LINE
+        }
+
+        // NOTE(Jack): The lambda captures nothing and is copied into ImuInput, so it safely outlives this scope.
+        ImuSampler const imu_sampler{[]() -> std::invoke_result_t<ImuSampler> {
+            throw std::runtime_error(
+                "Unexpected IMU data request during calibration from extracted features.");  // LCOV_EXCL_LINE
+        }};
+        std::string const signature{std::format("precomputed:{}:{}", imu_id.value, imu_data_step_id.value)};
+        imu_input.emplace(ImuInput{imu_sampler, signature});
 
         steps::ImuDataLoading const imu_data_loading_step{imu_id, imu_input->signature, imu_input->source};
-        StepId const imu_data_id{steps::RunStep<steps::ImuDataLoading>(context.workflow_id, imu_data_loading_step, db)};
-
-        steps::SplineInit const spline_init{cam0, db};
-        StepId const spline_init_id{steps::RunStep<steps::SplineInit>(context.workflow_id, spline_init, db)};
-
-        steps::VisualInertialInit const vi_init{
-            imu_id, imu_data_id, cam0.asset_id, spline_init_id, context.application.threads, db};
-        StepId const vi_init_id{steps::RunStep<steps::VisualInertialInit>(context.workflow_id, vi_init, db)};
-
-        steps::VisualInertialOpt const vi_opt{imu_id,
-                                              imu_data_id,
-                                              cam0.asset_id,
-                                              cam_stages,
-                                              spline_init_id,
-                                              vi_init_id,
-                                              stereo_rig_opt_id,
-                                              context.application.threads,
-                                              db};
-        StepId const vi_opt_id{steps::RunStep<steps::VisualInertialOpt>(context.workflow_id, vi_opt, db)};
-
-        static_cast<void>(vi_opt_id);
+        cache_keys.emplace(imu_data_step_id, imu_data_loading_step.CacheKey());
     }
-
     // LCOV_EXCL_STOP
 
-    std::cout << "The future is calibrated!\n";
+    // NOTE(Jack): All inputs are validated. Only now do we register the workflow and rewrite the cache keys.
+    steps::CalibrationContext const context{steps::CreateCalibrationContext(config.application, assets, db)};
+    database::StepCacheKeysUpdate(db.get(), cache_keys);
+
+    RunCalibration(context, image_inputs, imu_input, db);
 }
 
 }  // namespace reprojection::application

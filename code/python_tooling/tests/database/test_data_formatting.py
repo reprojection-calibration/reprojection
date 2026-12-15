@@ -39,7 +39,7 @@ class TestDataFormatting(unittest.TestCase):
             "cam_imu_signature",
             {
                 1: {"id": 1, "type": "camera", "index": 0, "name": ""},
-                2: {"id": 2, "type": "imu", "index": 0, "name": ""},
+                2: {"id": 2, "type": "imu", "index": 1, "name": ""},
             },
             {
                 1: {"type": "feature_extraction", "asset_group_signature": ""},
@@ -53,12 +53,15 @@ class TestDataFormatting(unittest.TestCase):
                 [{"id": 1, "type": "multi", "asset_group_signature": "1|2|"}]
             ),
             "workflow_assets": pd.DataFrame(
-                [{"workflow_id": 1, "asset_id": 1}, {"workflow_id": 1, "asset_id": 2}]
+                [
+                    {"workflow_id": 1, "asset_id": 1, "index": 0},
+                    {"workflow_id": 1, "asset_id": 2, "index": 1},
+                ]
             ),
             "assets": pd.DataFrame(
                 [
-                    {"id": 1, "type": "camera", "index": 0, "name": "cam0"},
-                    {"id": 2, "type": "camera", "index": 1, "name": "cam1"},
+                    {"id": 1, "type": "camera", "name": "cam0"},
+                    {"id": 2, "type": "camera", "name": "cam1"},
                 ]
             ),
             "workflow_steps": pd.DataFrame(

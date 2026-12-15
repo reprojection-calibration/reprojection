@@ -18,13 +18,22 @@ class SqlStatement {
     sqlite3_stmt* stmt_{nullptr};
 };
 
-struct SqlTransaction {
-    explicit SqlTransaction(sqlite3* const db);
+class SqlTransaction {
+   public:
+    explicit SqlTransaction(sqlite3* db);
+    ~SqlTransaction() noexcept;
 
-    ~SqlTransaction();
+    void Commit();
+
+    SqlTransaction(SqlTransaction const&) = delete;
+    SqlTransaction& operator=(SqlTransaction const&) = delete;
+
+    SqlTransaction(SqlTransaction&&) = delete;
+    SqlTransaction& operator=(SqlTransaction&&) = delete;
 
    private:
     sqlite3* db_;
+    bool committed_{false};
 };
 
 void Bind(sqlite3_stmt* const stmt, int const index, std::string_view value);
@@ -85,9 +94,13 @@ void ExecuteStatement(std::string_view sql, Binder&& binder, sqlite3* const db) 
 // TODO(Jack): Can we use concepts here to enforce some properties on Container and Binder?
 template <typename Container, typename Binder>
 void BatchExecuteStatement(std::string_view sql, Container const& data, Binder&& binder, sqlite3* const db) {
-    for (SqlTransaction const transaction{db}; auto const& data_i : data) {
+    SqlTransaction transaction{db};
+
+    for (auto const& data_i : data) {
         ExecuteStatement(sql, [&](sqlite3_stmt* stmt) { binder(stmt, data_i); }, db);
     }
+
+    transaction.Commit();
 }
 
 template <typename Binder, typename RowFunc>

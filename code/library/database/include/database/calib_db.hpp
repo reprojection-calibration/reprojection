@@ -2,6 +2,7 @@
 
 #include <expected>
 #include <filesystem>
+#include <map>
 
 #include "spline/time_handler.hpp"
 #include "spline/types.hpp"
@@ -42,11 +43,11 @@ SqlitePtr OpenCalibDb(std::filesystem::path const& db_path, bool create, bool re
 //         possibility to reduce some redundancy, but I am not really sure that it is possible or even needed.
 void AssetGroupInsert(sqlite3* db, std::vector<AssetId> const& asset_ids);
 
-AssetId GetOrCreateAsset(sqlite3* db, AssetType type, size_t index, Name const& name);
+AssetId GetOrCreateAsset(sqlite3* db, AssetType type, Name const& name);
 
 WorkflowId GetOrCreateWorkflow(sqlite3* db, WorkflowType type, std::vector<AssetId> const& assets);
 
-void WorkflowAssetsInsert(sqlite3* db, WorkflowId workflow_id, std::vector<AssetId> const& asset_ids);
+void WorkflowAssetsReplace(sqlite3* db, WorkflowId workflow_id, std::vector<AssetId> const& asset_ids);
 
 void WorkflowStepUpsert(sqlite3* db, WorkflowId workflow_id, StepId step_id, StepType step_type,
                         std::vector<AssetId> const& asset_ids);
@@ -59,6 +60,8 @@ std::pair<StepId, CacheStatus> GetOrCreateStep(sqlite3* db, StepType type, Hash 
 // we do not want stale/bad cache keys in the database. By splitting this up and implementing it carefully in the
 // step running logic we can ensure a cache key only gets written if the execution was succesful.
 void StepCacheKeyUpdate(sqlite3* db, StepId step_id, Hash const& cache_key);
+
+void StepCacheKeysUpdate(sqlite3* db, std::map<StepId, Hash> const& cache_keys);
 
 void CameraInfoInsert(sqlite3* db, StepId step_id, AssetId asset_id, CameraInfo const& camera_info);
 

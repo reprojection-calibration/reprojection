@@ -18,17 +18,23 @@ struct CalibrationAssets {
     std::optional<Asset<config::Config::Imu>> imu;
 
     std::vector<AssetId> All() const {
-        std::vector<AssetId> all_assets;
+        std::vector<AssetId> all{AllCameras()};
+        all.push_back(target.id);
+        if (imu) {
+            all.push_back(imu->id);
+        }
+
+        return all;
+    }  // LCOV_EXCL_LINE
+
+    std::vector<AssetId> AllCameras() const {
+        std::vector<AssetId> all;
 
         for (auto const& [id, _] : cameras) {
-            all_assets.push_back(id);
-        }
-        all_assets.push_back(target.id);
-        if (imu) {
-            all_assets.push_back(imu->id);
+            all.push_back(id);
         }
 
-        return all_assets;
+        return all;
     }  // LCOV_EXCL_LINE
 };
 
@@ -38,7 +44,10 @@ struct CalibrationContext {
     WorkflowId workflow_id;
 };
 
-CalibrationContext InitializeCalibration(toml::table const& cfg_table, SqlitePtr db);
+CalibrationContext InitializeCalibration(toml::table const& cfg_table, SqlitePtr const db);
+
+CalibrationContext CreateCalibrationContext(config::Config::Application const& application,
+                                            CalibrationAssets const& assets, SqlitePtr db);
 
 CalibrationAssets CreateCalibrationAssets(config::Config const& cfg, SqlitePtr db);
 

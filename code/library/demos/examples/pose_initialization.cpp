@@ -11,6 +11,10 @@
 
 using namespace reprojection;
 
+// TODO(Jack): This demo could use application::CalibrateFromFeatures() instead, which would remove the need for
+// TestDatabaseSetup(), TestDatabaseImageInputs() and the empty ImuInput. For that to work, the test database must
+// already contain the camera_info and target_info steps.
+
 // The first entry is for /cam0/image_raw and the second is for /cam1/image_raw
 // TODO(Jack): Should we add the image loading cache key here too? Not sure why we calculate this from the sensor name
 // separately in the testing utils.
@@ -37,8 +41,8 @@ int main() {
     std::string const record_path{"/tmp/reprojection/code/test_data/dataset-calib-imu4_512_16.calib.db3"};
     auto db{database::OpenCalibDb(record_path, false)};
 
-    toml::table const config{toml::parse(testing_utilities::calibration_config)};
-    steps::CalibrationContext const context{steps::InitializeCalibration(config, db)};
+    toml::table const cfg_table{toml::parse(testing_utilities::calibration_config)};
+    steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
 
     // NOTE(Jack): Because we do not have the images themselves checked into the test data, and only the extracted
     // features, we need to "manufacture" cache hits for the image loading, camera info and feature extraction steps.
@@ -48,7 +52,7 @@ int main() {
     // image signature will get hashed inside the application itself.
     ImageInputs const image_inputs{testing_utilities::TestDatabaseImageInputs(context.assets.cameras)};
 
-    application::Calibrate(config, image_inputs, ImuInput{{}, ""}, db);
+    application::Calibrate(cfg_table, image_inputs, ImuInput{{}, ""}, db);
 
     return EXIT_SUCCESS;
 }
