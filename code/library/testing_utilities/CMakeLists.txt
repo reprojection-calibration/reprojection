@@ -18,6 +18,7 @@ set(PRIVATE_LINK_LIBRARIES
         database
         hashing
 )
+# TODO(Jack): Do we need add sqlite here now that we have the sqlite test utils?
 set(PUBLIC_LINK_LIBRARIES
         config
         types

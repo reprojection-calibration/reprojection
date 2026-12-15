@@ -130,8 +130,10 @@ set(TEST_LINK_LIBRARIES
 )
 
 set(TESTS
+        src/db_semantics.test.cpp
         src/serialization.test.cpp
         src/toml_converters.test.cpp
+        src/sqlite_helpers.test.cpp
         test/calib_db.test.cpp
         test/sqlite_exception.test.cpp
 )

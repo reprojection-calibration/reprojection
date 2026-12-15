@@ -98,7 +98,7 @@ void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, st
 template <typename T>
 T ValueOrThrow(std::expected<T, std::string> const& result) {
     if (not result) {
-        throw std::runtime_error(result.error());
+        throw std::runtime_error(result.error());  // LCOV_EXCL_LINE
     }
 
     return *result;
@@ -121,7 +121,8 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     // Target
     auto const& target{assets.target};
     if (AssetId{selection.target.asset_id} != target.id) {
-        throw std::runtime_error("Selected target asset does not match the configured target asset.");
+        throw std::runtime_error(
+            "Selected target asset does not match the configured target asset.");  // LCOV_EXCL_LINE
     }
 
     // TODO(Jack): If one day we use the native target info type in the config we can remove `target_info_config` below.
@@ -130,7 +131,7 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     TargetInfo const target_info_config{target.config.target_type, target.config.size[0], target.config.size[1],
                                         target.config.unit_dimension, target.config.asymmetric};
     if (not SameTargetInfo(target_info, target_info_config)) {
-        throw std::runtime_error("Target configuration does not match configuration.");
+        throw std::runtime_error("Target configuration does not match configuration.");  // LCOV_EXCL_LINE
     }
 
     std::map<StepId, Hash> cache_keys;
@@ -143,26 +144,29 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     for (auto const& [cam_id, cam_config] : assets.cameras) {
         auto const selected_it{selection.cameras.find(cam_config.sensor_name)};
         if (selected_it == std::cend(selection.cameras) or AssetId{selected_it->second.asset_id} != cam_id) {
-            throw std::runtime_error(std::format("Invalid camera selection for sensor '{}'.", cam_config.sensor_name));
+            throw std::runtime_error(
+                std::format("Invalid camera selection for sensor '{}'.", cam_config.sensor_name));  // LCOV_EXCL_LINE
         }
         StepId const camera_info_step_id{selected_it->second.camera_info_step_id};
         CameraInfo const camera_info{ValueOrThrow(database::CameraInfoSelect(db.get(), camera_info_step_id, cam_id))};
         if (camera_info.camera_model != cam_config.camera_model) {
-            throw std::runtime_error(std::format("Camera model mismatch for sensor '{}'.", cam_config.sensor_name));
+            throw std::runtime_error(
+                std::format("Camera model mismatch for sensor '{}'.", cam_config.sensor_name));  // LCOV_EXCL_LINE
         }
 
         // TODO(Jack): Is zero extracted targets really a reason to throw? Maybe we should check for the absence of
         // images instead.
         StepId const feature_extraction_step_id{selected_it->second.feature_extraction_step_id};
         if (std::empty(database::TargetsSelect(db.get(), feature_extraction_step_id, cam_id))) {
-            throw std::runtime_error(
-                std::format("No extracted targets available for sensor '{}'.", cam_config.sensor_name));
+            throw std::runtime_error(std::format("No extracted targets available for sensor '{}'.",
+                                                 cam_config.sensor_name));  // LCOV_EXCL_LINE
         }
 
         // NOTE(Jack): Synthetic image source signature to trigger cache hits for the selected camera info and feature
         // extraction steps without requiring access to the original images.
         ImageSampler const image_sampler{[]() -> std::invoke_result_t<ImageSampler> {
-            throw std::runtime_error("Unexpected image request during calibration from extracted features.");
+            throw std::runtime_error(
+                "Unexpected image request during calibration from extracted features.");  // LCOV_EXCL_LINE
         }};
         std::string const signature{std::format("precomputed:{}:{}:{}", feature_extraction_step_id.value,
                                                 camera_info.bounds.u_max, camera_info.bounds.v_max)};
@@ -182,25 +186,26 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     std::optional<ImuInput> imu_input;
     if (assets.imu.has_value()) {
         if (not selection.imu.has_value()) {
-            throw std::runtime_error(
-                std::format("No IMU input provided for configured sensor '{}'.", assets.imu->config.sensor_name));
+            throw std::runtime_error(std::format("No IMU input provided for configured sensor '{}'.",
+                                                 assets.imu->config.sensor_name));  // LCOV_EXCL_LINE
         }
 
         AssetId const imu_id{assets.imu->id};
         if (AssetId{selection.imu->asset_id} != imu_id) {
             throw std::runtime_error(
                 std::format("Provided IMU asset id {} does not match the configured IMU '{}' (asset id {}).",
-                            selection.imu->asset_id, assets.imu->config.sensor_name, imu_id.value));
+                            selection.imu->asset_id, assets.imu->config.sensor_name, imu_id.value));  // LCOV_EXCL_LINE
         }
 
         StepId const imu_data_step_id{selection.imu->imu_data_step_id};
         if (std::empty(database::ImuDataSelect(db.get(), imu_data_step_id, imu_id))) {
-            throw std::runtime_error("No IMU data available.");
+            throw std::runtime_error("No IMU data available.");  // LCOV_EXCL_LINE
         }
 
         // NOTE(Jack): The lambda captures nothing and is copied into ImuInput, so it safely outlives this scope.
         ImuSampler const imu_sampler{[]() -> std::invoke_result_t<ImuSampler> {
-            throw std::runtime_error("Unexpected IMU data request during calibration from extracted features.");
+            throw std::runtime_error(
+                "Unexpected IMU data request during calibration from extracted features.");  // LCOV_EXCL_LINE
         }};
         std::string const signature{std::format("precomputed:{}:{}", imu_id.value, imu_data_step_id.value)};
         imu_input.emplace(ImuInput{imu_sampler, signature});

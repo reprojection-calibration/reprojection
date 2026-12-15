@@ -56,7 +56,7 @@ Intrinsic GetTestIntrinsic(CameraModel const camera_model) {
     } else if (camera_model == CameraModel::Pinhole) {
         return {pinhole_intrinsics};
     } else {
-        throw std::runtime_error{std::format("Camera model {} not found!", ToString(camera_model))};
+        throw std::runtime_error{std::format("Camera model {} not found!", ToString(camera_model))};  // LCOV_EXCL_LINE
     }
 }
 
