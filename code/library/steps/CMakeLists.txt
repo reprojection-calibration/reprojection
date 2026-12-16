@@ -1,6 +1,14 @@
 set(LIBRARY_NAME "steps")
 
+# NOTE(Jack): Instead of using c-style macros or something like that we control the source code usage directly here in the CMakeLists.
+if (REPROJECTION_WITH_GUI)
+    set(EXTRACTION_DISPLAY_SRC src/extraction_display_gui.cpp)
+else ()
+    set(EXTRACTION_DISPLAY_SRC src/extraction_display_headless.cpp)
+endif ()
+
 set(SRC_FILES
+        ${EXTRACTION_DISPLAY_SRC}
         src/bundle_adjustment.cpp
         src/camera_info.cpp
         src/feature_extraction.cpp
@@ -19,6 +27,7 @@ set(SRC_FILES
 set(PRIVATE_LINK_LIBRARIES
         calibration
         hashing
+        $<$<BOOL:${REPROJECTION_WITH_GUI}>:image_viewer>
         optimization
         types
         types_internal
@@ -30,18 +39,8 @@ set(PUBLIC_LINK_LIBRARIES
         reprojection::feature_extraction
         spline
 )
-if (REPROJECTION_WITH_GUI)
-    set(PRIVATE_LINK_LIBRARIES
-            ${PRIVATE_LINK_LIBRARIES}
-            image_viewer
-    )
-endif ()
 
 AddLibrary()
-
-if (REPROJECTION_WITH_GUI)
-    target_compile_definitions(${LIBRARY_NAME} PRIVATE REPROJECTION_WITH_GUI)
-endif ()
 
 set(TEST_LINK_LIBRARIES
         testing_mocks

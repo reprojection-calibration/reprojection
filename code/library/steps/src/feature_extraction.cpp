@@ -1,18 +1,15 @@
 #include "steps/feature_extraction.hpp"
 
 #include <ranges>
-#include <stdexcept>
 
 #include <feature_extraction/target_extraction.hpp>
 
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
-#ifdef REPROJECTION_WITH_GUI
-#include "image_viewer/image_viewer.hpp"
-#endif
 #include "logging/fmt.hpp"
 #include "logging/logging.hpp"
 
+#include "extraction_display.hpp"
 #include "utilities.hpp"
 
 namespace reprojection::steps {
@@ -30,15 +27,7 @@ FeatureExtraction::FeatureExtraction(AssetId const camera_id, std::string_view s
       image_sampler_hash_{hashing::HashArgs(serialized_image_sampler)},
       image_sampler_{image_sampler},
       show_extraction_{show_extraction},
-      target_info_{ValueOrThrow(database::TargetInfoSelect(db.get(), target_info_id, target_id))} {
-#ifndef REPROJECTION_WITH_GUI
-    if (show_extraction_) {
-        throw std::invalid_argument(
-            "FeatureExtraction: 'show_extraction' was requested but the library was built without GUI support "
-            "(REPROJECTION_WITH_GUI=OFF).");
-    }
-#endif
-}
+      target_info_{ValueOrThrow(database::TargetInfoSelect(db.get(), target_info_id, target_id))} {}
 
 Hash FeatureExtraction::CacheKey() const {
     // TODO(Jack): We should not strictly need the camera_id_ here as part of they key because the target info and
@@ -78,27 +67,15 @@ void FeatureExtraction::Execute(StepId const step_id, SqlitePtr const db) const 
                 img.cols, img.rows, cv::depthToString(img.depth()), img.channels());
         }
 
-#ifdef REPROJECTION_WITH_GUI
         if (show_extraction_) {
             if (target.has_value()) {
                 feature_extraction::DrawTarget(*target, img);
             }
 
-            // TODO(Jack): Here we are giving the GUI image displayer the possibility to end the feature extraction, is
-            // that really an interaction/power we want this code to have?
-            // TODO(Jack): Right now if the user requests showing the extraction but there is no available GUI we will
-            // just crash here. We might want to wrap the window visualizer in a little class with a factory function,
-            // and then log to the user a warning if they requested visualization but here is no gui device.
-            static image_viewer::ImageViewer viewer(
-                std::make_unique<image_viewer::OpenCvGuiInterface>("Target Feature Extraction"),
-                std::make_unique<image_viewer::OpenCvKeyboardInput>());
-
-            viewer.Show(img);
-            if (viewer.ShouldQuit()) {
+            if (ShowExtraction(img)) {
                 break;
             }
         }
-#endif
         // LCOV_EXCL_STOP
     }
 
