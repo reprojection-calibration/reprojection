@@ -229,6 +229,22 @@ RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_
         /temporary/code/library
 
 
+FROM base-stage AS no-gui-build-stage
+
+RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
+    --mount=type=bind,source=code/library/,target=/temporary/code/library \
+    --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
+    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
+    --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
+      source /temporary/${SOURCE_INSTALL_UTILS}; \
+      cmake_build \
+        /temporary/code/library \
+        -DBUILD_TESTING=ON \
+        -DREPROJECTION_WITH_GUI=OFF; \
+      cmake_test \
+        /temporary/code/library
+
+
 FROM debug-build-stage AS code-coverage-stage
 
 ARG CODE_COVERAGE=building/scripts/code_coverage.sh

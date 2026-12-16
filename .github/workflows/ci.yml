@@ -48,6 +48,18 @@ jobs:
           cache_scope: debug-build
           target: debug-build-stage
 
+  no-gui-build:
+    needs: code-checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: ./.github/actions/docker-build
+        with:
+          cache_scope: no-gui-build
+          target: no-gui-build-stage
+
   code-coverage-assertion:
     needs: debug-build
     runs-on: ubuntu-latest
