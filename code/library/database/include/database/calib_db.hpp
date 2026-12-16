@@ -15,8 +15,6 @@
 
 namespace reprojection::database {
 
-
-
 SqlitePtr OpenCalibDb(std::filesystem::path const& db_path, bool create, bool read_only = false);
 
 void InitializeCalibDb(sqlite3* db);

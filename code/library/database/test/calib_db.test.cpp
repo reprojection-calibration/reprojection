@@ -26,7 +26,7 @@ TEST(DatabaseCalibDb, TestInitializeCalibDb) {
 
     // A just initialized db will not contain the assets table and should throw when we try to insert an asset.
     EXPECT_THROW(database::GetOrCreateAsset(db.get(), AssetType::Camera, "/cam0/image_raw"), std::runtime_error);
-    
+
     EXPECT_NO_THROW(database::InitializeCalibDb(db.get()));
     EXPECT_NO_THROW(database::InitializeCalibDb(db.get()));
 
