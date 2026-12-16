@@ -19,7 +19,6 @@ set(SRC_FILES
 set(PRIVATE_LINK_LIBRARIES
         calibration
         hashing
-        image_viewer
         optimization
         types
         types_internal
@@ -31,7 +30,18 @@ set(PUBLIC_LINK_LIBRARIES
         reprojection::feature_extraction
         spline
 )
+if (REPROJECTION_WITH_GUI)
+    set(PRIVATE_LINK_LIBRARIES
+            ${PRIVATE_LINK_LIBRARIES}
+            image_viewer
+    )
+endif ()
+
 AddLibrary()
+
+if (REPROJECTION_WITH_GUI)
+    target_compile_definitions(${LIBRARY_NAME} PRIVATE REPROJECTION_WITH_GUI)
+endif ()
 
 set(TEST_LINK_LIBRARIES
         testing_mocks

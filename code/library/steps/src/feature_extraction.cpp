@@ -1,12 +1,15 @@
 #include "steps/feature_extraction.hpp"
 
 #include <ranges>
+#include <stdexcept>
 
 #include <feature_extraction/target_extraction.hpp>
 
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
+#ifdef REPROJECTION_WITH_GUI
 #include "image_viewer/image_viewer.hpp"
+#endif
 #include "logging/fmt.hpp"
 #include "logging/logging.hpp"
 
@@ -27,7 +30,15 @@ FeatureExtraction::FeatureExtraction(AssetId const camera_id, std::string_view s
       image_sampler_hash_{hashing::HashArgs(serialized_image_sampler)},
       image_sampler_{image_sampler},
       show_extraction_{show_extraction},
-      target_info_{ValueOrThrow(database::TargetInfoSelect(db.get(), target_info_id, target_id))} {}
+      target_info_{ValueOrThrow(database::TargetInfoSelect(db.get(), target_info_id, target_id))} {
+#ifndef REPROJECTION_WITH_GUI
+    if (show_extraction_) {
+        throw std::invalid_argument(
+            "FeatureExtraction: 'show_extraction' was requested but the library was built without GUI support "
+            "(REPROJECTION_WITH_GUI=OFF).");
+    }
+#endif
+}
 
 Hash FeatureExtraction::CacheKey() const {
     // TODO(Jack): We should not strictly need the camera_id_ here as part of they key because the target info and
@@ -67,6 +78,7 @@ void FeatureExtraction::Execute(StepId const step_id, SqlitePtr const db) const 
                 img.cols, img.rows, cv::depthToString(img.depth()), img.channels());
         }
 
+#ifdef REPROJECTION_WITH_GUI
         if (show_extraction_) {
             if (target.has_value()) {
                 feature_extraction::DrawTarget(*target, img);
@@ -86,6 +98,7 @@ void FeatureExtraction::Execute(StepId const step_id, SqlitePtr const db) const 
                 break;
             }
         }
+#endif
         // LCOV_EXCL_STOP
     }
 
