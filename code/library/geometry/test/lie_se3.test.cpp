@@ -48,7 +48,7 @@ TEST(GeometryLie, TestSe3Log) {
 }
 
 TEST(GeometryLie, TestSe3Invertability) {
-    Vector6d const se3_random{M_PI * Vector6d::Random()};
+    Vector6d const se3_random{(M_PI / std::sqrt(3.0)) * Vector6d::Random()};
     Vector6d const se3_random_processed{geometry::Log(geometry::Exp(se3_random))};
     EXPECT_TRUE(se3_random_processed.isApprox(se3_random));
 

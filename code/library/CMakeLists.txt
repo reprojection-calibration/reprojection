@@ -10,6 +10,7 @@ project(
         LANGUAGES C CXX
 )
 
+option(BUILD_SHARED_LIBS "Build the library packages as shared libraries" ON)
 option(REPROJECTION_ENABLE_COVERAGE "Enable code coverage instrumentation" OFF)
 option(REPROJECTION_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 option(REPROJECTION_WITH_GUI "Build the GUI image viewer and video capture (requires OpenCV highgui and videoio)" ON)

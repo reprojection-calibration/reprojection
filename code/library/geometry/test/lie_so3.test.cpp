@@ -40,7 +40,8 @@ TEST(GeometryLie, TestSo3Log) {
 }
 
 TEST(GeometryLie, TestSo3Invertability) {
-    Vector3d const so3_random{M_PI * Vector3d::Random()};
+    // NOTE(Jack): Scaled so the rotation angle stays below pi, where Log(Exp(x)) == x holds.
+    Vector3d const so3_random{(M_PI / std::sqrt(3.0)) * Vector3d::Random()};
     Vector3d const so3_random_processed{geometry::Log(geometry::Exp(so3_random))};
     EXPECT_TRUE(so3_random_processed.isApprox(so3_random));
 

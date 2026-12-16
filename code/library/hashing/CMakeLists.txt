@@ -4,11 +4,8 @@ set(SRC_FILES
         src/hashing.cpp
         src/serialize.cpp
 )
-set(INCLUDE_DIRECTORIES
-        ${OPENSSL_INCLUDE_DIRS}
-)
 set(PRIVATE_LINK_LIBRARIES
-        ${OPENSSL_LIBRARIES}
+        OpenSSL::Crypto
         reprojection::feature_extraction
         types_internal
 )

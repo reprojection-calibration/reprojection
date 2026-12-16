@@ -7,20 +7,20 @@ using namespace reprojection;
 TEST(TransformsExtrinsic, TestExtrinsicsConstructor) {
     // Good examples - happy path. For now (07.09.2026) we consider an empty extrinsic acceptable, that might change!
     EXPECT_NO_THROW(transforms::Extrinsics{{}});
-    std::vector<Extrinsic> data{{0, 1, Array6d::Zero()}};
+    std::vector<Extrinsic> data{{AssetId{0}, AssetId{1}, Array6d::Zero()}};
     EXPECT_NO_THROW(transforms::Extrinsics{data});
 
     // Self transform is not allowed!
-    data = std::vector<Extrinsic>{{0, 0, Array6d::Zero()}};
+    data = std::vector<Extrinsic>{{AssetId{0}, AssetId{0}, Array6d::Zero()}};
     EXPECT_THROW(transforms::Extrinsics{data}, std::invalid_argument);
 
     // Creating a cycle (i.e. more than one way to do a transform) is now allowed! Here we do that by adding the same
     // transform twice.
-    data = std::vector<Extrinsic>{{0, 1, Array6d::Zero()}, {0, 1, Array6d::Zero()}};
+    data = std::vector<Extrinsic>{{AssetId{0}, AssetId{1}, Array6d::Zero()}, {AssetId{0}, AssetId{1}, Array6d::Zero()}};
     EXPECT_THROW(transforms::Extrinsics{data}, std::invalid_argument);
 
     // Basically the same thing as before but here we have the inverse of the transform instead of just a duplicate.
-    data = std::vector<Extrinsic>{{0, 1, Array6d::Zero()}, {1, 0, Array6d::Zero()}};
+    data = std::vector<Extrinsic>{{AssetId{0}, AssetId{1}, Array6d::Zero()}, {AssetId{1}, AssetId{0}, Array6d::Zero()}};
     EXPECT_THROW(transforms::Extrinsics{data}, std::invalid_argument);
 }
 
@@ -33,10 +33,10 @@ TEST(TransformsExtrinsic, TestHasPath) {
 
     value = transforms::Extrinsics{{
         // These first two are connected!
-        {0, 1, Array6d::Zero()},
-        {2, 1, Array6d::Zero()},
+        {AssetId{0}, AssetId{1}, Array6d::Zero()},
+        {AssetId{2}, AssetId{1}, Array6d::Zero()},
         // This one is disconnected!
-        {3, 4, Array6d::Zero()},
+        {AssetId{3}, AssetId{4}, Array6d::Zero()},
     }};
     EXPECT_TRUE(value.HasPath(AssetId{0}, AssetId{2}));
     EXPECT_FALSE(value.HasPath(AssetId{0}, AssetId{4}));
@@ -54,8 +54,8 @@ TEST(TransformsExtrinsic, TestResolve) {
     // We keep it simple here and only put in some heuristic translations. The core geometry package should have testing
     // already to make sure that transform composition with rotations works as intended.
     value = transforms::Extrinsics{std::vector<Extrinsic>{
-        {1, 0, Array6d{0, 0, 0, 1, 2, 3}},
-        {2, 1, Array6d{0, 0, 0, 1, 2, 3}},
+        {AssetId{1}, AssetId{0}, Array6d{0, 0, 0, 1, 2, 3}},
+        {AssetId{2}, AssetId{1}, Array6d{0, 0, 0, 1, 2, 3}},
     }};
 
     result = value.Resolve(AssetId{2}, AssetId{0});
@@ -77,10 +77,10 @@ TEST(TransformsExtrinsic, TestFindPath) {
 
     extrinsics = {
         // These first two are connected!
-        {0, 1, Array6d::Zero()},
-        {2, 1, Array6d::Zero()},
+        {AssetId{0}, AssetId{1}, Array6d::Zero()},
+        {AssetId{2}, AssetId{1}, Array6d::Zero()},
         // This one is disconnected!
-        {3, 4, Array6d::Zero()},
+        {AssetId{3}, AssetId{4}, Array6d::Zero()},
     };
 
     // Transform within a single extrinsic element.

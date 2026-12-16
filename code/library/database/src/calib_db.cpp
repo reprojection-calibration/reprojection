@@ -128,12 +128,12 @@ void WorkflowAssetsReplace(sqlite3* const db, WorkflowId const workflow_id, std:
     // TODO(Jack): It is important to note that exactly here the order of the asset_id vector becomes the index of the
     // asset. It does not require a "fix" necessarily but this sort of implicit behavior is something we need to keep
     // our eye on!
-    for (auto const& [index, asset_id] : asset_ids | std::views::enumerate) {
+    for (std::size_t index{0}; index < std::size(asset_ids); ++index) {
         ExecuteStatement(
             sql_statements::workflow_assets_insert,
             [&](sqlite3_stmt* const stmt) {
                 Bind(stmt, 1, workflow_id.value);
-                Bind(stmt, 2, asset_id.value);
+                Bind(stmt, 2, asset_ids[index].value);
                 Bind(stmt, 3, index);
             },
             db);

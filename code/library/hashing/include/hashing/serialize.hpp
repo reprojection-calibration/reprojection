@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cmath>
 #include <string>
+#include <type_traits>
 
 #include "config/config_parse.hpp"
 #include "types/calibration_types.hpp"
@@ -63,7 +65,14 @@ std::string Serialize(Eigen::DenseBase<Derived> const& m) {
             if (j > 0) {
                 oss << ",";
             }
-            oss << m(i, j);
+            if constexpr (std::is_floating_point_v<typename Derived::Scalar>) {
+                double const rounded{std::round(m(i, j) * 1000.0) / 1000.0};
+
+                // Prevent -0.0 - force +0.0, or at least try to :)
+                oss << (rounded == 0.0 ? 0.0 : rounded);
+            } else {
+                oss << m(i, j);
+            }
         }
         oss << ";";
     }
