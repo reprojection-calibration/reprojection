@@ -58,6 +58,7 @@ jobs:
       - uses: ./.github/actions/docker-build
         with:
           cache_scope: no-gui-build
+          external_cache_scope: debug-build
           target: no-gui-build-stage
 
   code-coverage-assertion:
