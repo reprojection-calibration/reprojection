@@ -1,5 +1,7 @@
 #include "steps/intrinsic_init.hpp"
 
+#include <stdexcept>
+
 #include "calibration/init_methods.hpp"
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
@@ -36,7 +38,7 @@ void IntrinsicInit::Execute(StepId const step_id, SqlitePtr const db) const {
     if (not intrinsic.has_value()) {
         // LCOV_EXCL_START
         log->error("{{{}, 'msg': 'Failed to initialize intrinsics.'}}", StepLogInfo{Type(), step_id, camera_id_});
-        std::exit(1);
+        throw std::runtime_error("IntrinsicInit: failed to initialize intrinsics.");
         // LCOV_EXCL_STOP
     }
 
