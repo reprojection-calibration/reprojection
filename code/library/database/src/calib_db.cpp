@@ -37,46 +37,51 @@ SqlitePtr OpenCalibDb(std::filesystem::path const& db_path, bool const create, b
         throw SqliteException(db);  // LCOV_EXCL_LINE
     }
 
-    if (not read_only) {
-        ExecuteStatement(sql_statements::asset_groups_table, db);
-        ExecuteStatement(sql_statements::assets_table, db);
-        ExecuteStatement(sql_statements::camera_info_table, db);
-        ExecuteStatement(sql_statements::camera_poses_table, db);
-        ExecuteStatement(sql_statements::control_points_table, db);
-        ExecuteStatement(sql_statements::extracted_targets_table, db);
-        ExecuteStatement(sql_statements::extrinsics_table, db);
-        ExecuteStatement(sql_statements::gravity_table, db);
-        ExecuteStatement(sql_statements::images_table, db);
-        ExecuteStatement(sql_statements::imu_data_table, db);
-        ExecuteStatement(sql_statements::imu_errors_table, db);
-        ExecuteStatement(sql_statements::intrinsics_table, db);
-        ExecuteStatement(sql_statements::reprojection_errors_table, db);
-        ExecuteStatement(sql_statements::spline_info_table, db);
-        ExecuteStatement(sql_statements::steps_table, db);
-        ExecuteStatement(sql_statements::target_info_table, db);
-        ExecuteStatement(sql_statements::workflow_assets_table, db);
-        ExecuteStatement(sql_statements::workflow_steps_table, db);
-        ExecuteStatement(sql_statements::workflows_table, db);
-
-        // This trigger enforces that when a step becomes unreferenced (i.e. it does not belong to any workflow) it gets
-        // deleted. This should keep the database clean.
-        ExecuteStatement(sql_statements::steps_delete_trigger, db);
+    if (read_only) {
+        ExecuteStatement("PRAGMA foreign_keys = ON;", db);
+    } else {
+        InitializeCalibDb(db);
     }
-
-    // NOTE(Jack): We use the foreign key constraint between some tables to enforce data consistency. For
-    // example a row in initial_camera_poses can only possibly exist if there is a corresponding entry in
-    // extracted_targets. And that row in the extracted_targets table can only possibly exist if there is a
-    // corresponding entry in the images table.
-    //
-    // That being said sqlite has the foreign key option off by default (https://sqlite.org/foreignkeys.html) so
-    // we need to manually turn it on here.
-    ExecuteStatement("PRAGMA foreign_keys = ON;", db);
 
     // WARN(Jack): This lambda here is our way of ensuring (at least I hope so), the proper closure/destruction of the
     // db. Note that every place that we create a SqlitePtr we need to pass this lambda which is a little hacky. But
     // hopefully this function is the only function we ever use to open a calibration database and therefore it won't be
     // a problem.
     return SqlitePtr{db, [](sqlite3* const db) { sqlite3_close_v2(db); }};
+}
+
+void InitializeCalibDb(sqlite3* const db) {
+    ExecuteStatement(sql_statements::asset_groups_table, db);
+    ExecuteStatement(sql_statements::assets_table, db);
+    ExecuteStatement(sql_statements::camera_info_table, db);
+    ExecuteStatement(sql_statements::camera_poses_table, db);
+    ExecuteStatement(sql_statements::control_points_table, db);
+    ExecuteStatement(sql_statements::extracted_targets_table, db);
+    ExecuteStatement(sql_statements::extrinsics_table, db);
+    ExecuteStatement(sql_statements::gravity_table, db);
+    ExecuteStatement(sql_statements::images_table, db);
+    ExecuteStatement(sql_statements::imu_data_table, db);
+    ExecuteStatement(sql_statements::imu_errors_table, db);
+    ExecuteStatement(sql_statements::intrinsics_table, db);
+    ExecuteStatement(sql_statements::reprojection_errors_table, db);
+    ExecuteStatement(sql_statements::spline_info_table, db);
+    ExecuteStatement(sql_statements::steps_table, db);
+    ExecuteStatement(sql_statements::target_info_table, db);
+    ExecuteStatement(sql_statements::workflow_assets_table, db);
+    ExecuteStatement(sql_statements::workflow_steps_table, db);
+    ExecuteStatement(sql_statements::workflows_table, db);
+
+    // This trigger enforces that when a step becomes unreferenced (i.e. it does not belong to any workflow) it gets
+    // deleted. This should keep the database clean.
+    ExecuteStatement(sql_statements::steps_delete_trigger, db);
+
+    // NOTE(Jack): We use the foreign key constraint between some tables to enforce data consistency. For
+    // example a row in the extracted targets table can only possibly exist if there is a corresponding entry in the
+    // images table.
+    //
+    // That being said sqlite has the foreign key option off by default (https://sqlite.org/foreignkeys.html) so
+    // we need to manually turn it on here, and for each database connection.
+    ExecuteStatement("PRAGMA foreign_keys = ON;", db);
 }
 
 void AssetGroupInsert(sqlite3* const db, std::vector<AssetId> const& asset_ids) {

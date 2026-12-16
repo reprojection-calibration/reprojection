@@ -2,9 +2,12 @@
 
 #include <gtest/gtest.h>
 
+#include <sqlite3.h>
+
 #include <string>
 
 #include "database/sqlite_exception.hpp"
+#include "testing_utilities/sqlite_test_utils.hpp"
 #include "types/database_types.hpp"
 
 using namespace reprojection;
@@ -16,6 +19,25 @@ TEST(DatabaseCalibDb, TestOpenCalibDb) {
     // Happy paths
     EXPECT_NO_THROW(auto db{database::OpenCalibDb(":memory:", true)});
     EXPECT_NO_THROW(auto db{database::OpenCalibDb(":memory:", false, true)});
+}
+
+TEST(DatabaseCalibDb, TestInitializeCalibDb) {
+    auto const db{testing_utilities::OpenTestDb()};
+
+    // A just initialized db will not contain the assets table and should throw when we try to insert an asset.
+    EXPECT_THROW(database::GetOrCreateAsset(db.get(), AssetType::Camera, "/cam0/image_raw"), std::runtime_error);
+    
+    EXPECT_NO_THROW(database::InitializeCalibDb(db.get()));
+    EXPECT_NO_THROW(database::InitializeCalibDb(db.get()));
+
+    // Here we are testing the setting and not the effect that turning foreign keys on actually has. Not sure if this is
+    // really the right way to test this.
+    auto const stmt{testing_utilities::PrepareTestStmt(db.get(), "PRAGMA foreign_keys;")};
+    ASSERT_EQ(sqlite3_step(stmt.get()), SQLITE_ROW);
+    EXPECT_EQ(sqlite3_column_int(stmt.get(), 0), 1);
+
+    // The schema is there, so the regular database functions work on the handle.
+    EXPECT_EQ(database::GetOrCreateAsset(db.get(), AssetType::Camera, "/cam0/image_raw"), AssetId{1});
 }
 
 TEST(DatabaseCalibDb, TestGetOrCreateAsset) {
