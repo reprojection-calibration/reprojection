@@ -113,6 +113,9 @@ bool SameTargetInfo(TargetInfo const& lhs, TargetInfo const& rhs) {
 
 void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db) {
     config::Config const config{config::Config::Parse(cfg_table)};
+    // NOTE(Jack): The CalibrateFromFeatures can get a database that is partially written (ex. just the feature
+    // extraction) so we call this here to make sure the entire schema/tables are set and present.
+    database::InitializeCalibDb(db.get());
     // TODO(Jack): This can write to the database before validation. If the config names a sensor that does not exist in
     // the database, CreateCalibrationAssets() inserts a new asset for it. The selected asset id check below then
     // throws, but the new asset row is left behind. It would be nice if we could eliminate this corrupting path.

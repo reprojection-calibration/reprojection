@@ -1,5 +1,8 @@
 #include "steps/camera_info.hpp"
 
+#include <format>
+#include <stdexcept>
+
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
 #include "logging/fmt.hpp"
@@ -31,7 +34,7 @@ void CameraInfoStep::Execute(StepId const step_id, SqlitePtr const db) const {
         // LCOV_EXCL_START
         log->error("{{{}, 'msg': 'No images available.'}}", StepLogInfo{Type(), step_id, camera_id_},
                    ToString(camera_model_));
-        std::exit(1);
+        throw std::runtime_error("CameraInfoStep: no images available.");
         // LCOV_EXCL_STOP
     }
 
@@ -54,7 +57,8 @@ void CameraInfoStep::Execute(StepId const step_id, SqlitePtr const db) const {
         // LCOV_EXCL_START
         log->error("{{{}, 'msg': 'cv::imencode() failed at timestamp_ns {}.'}}",
                    StepLogInfo{Type(), step_id, camera_id_}, timestamp_ns);
-        std::exit(1);
+        throw std::runtime_error(
+            std::format("CameraInfoStep: cv::imencode() failed at timestamp_ns {}.", timestamp_ns));
         // LCOV_EXCL_STOP
     }
 

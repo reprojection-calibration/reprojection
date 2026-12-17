@@ -44,7 +44,7 @@ TEST_F(VisualInertialInitFixture, TestVisualInertialInitStep) {
     EXPECT_EQ(step.Type(), StepType::VisualInertialInit);
     std::vector const gt_assets{imu_id_, cam_id_};
     EXPECT_EQ(step.Assets(), gt_assets);
-    EXPECT_EQ(step.CacheKey().value, "cd9eff0a998155bb8698b407fe2dccd50ad59bb9114e790ee0e04506294288c1");
+    EXPECT_EQ(step.CacheKey().value, "03f6e29afa25a7731a63958b0a1a54532f19f1c9c3aa245cd861958b99035830");
 
     // Build the actual database step id and execute the step.
     StepId const step_id{database::GetOrCreateStep(db_.get(), StepType::VisualInertialInit, "").first};

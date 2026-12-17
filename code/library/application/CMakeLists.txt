@@ -14,7 +14,6 @@ set(PRIVATE_LINK_LIBRARIES
         logging
         steps
         types_internal
-        video_capture
 )
 set(PUBLIC_LINK_LIBRARIES
         ${OpenCV_LIBS}
@@ -37,8 +36,14 @@ set(TESTS
 )
 AddTests()
 
-set(EXAMPLES
-        examples/calibration.cpp
-)
+if (REPROJECTION_WITH_GUI)
+    set(EXAMPLES
+            examples/calibration.cpp
+    )
+    set(PRIVATE_LINK_LIBRARIES
+            ${PRIVATE_LINK_LIBRARIES}
+            video_capture
+    )
 
-AddExamples()
+    AddExamples()
+endif ()

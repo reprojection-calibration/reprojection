@@ -12,7 +12,7 @@ TEST(SplineTimeHandler, TestTimeHandlerConstruction) {
     EXPECT_EQ(time_handler.delta_t_ns_, 5);
 
     // delta_t_ns must be greater than zero!
-    EXPECT_DEATH(spline::TimeHandler(0, 0), "");
+    EXPECT_DEATH_IF_SUPPORTED(spline::TimeHandler(0, 0), "");
 }
 
 TEST(SplineTimeHandler, TestTimeHandlerSplinePosition) {

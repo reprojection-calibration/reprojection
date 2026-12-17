@@ -47,7 +47,7 @@ TEST_F(BundleAdjustmentFixture, TestBundleAdjustmentStep) {
     steps::BundleAdjustment const step{camera_id_, targets_id_, 1, camera_info_id_, intrinsics_id_, pose_init_id_, db_};
     EXPECT_EQ(step.Type(), StepType::BundleAdjustment);
     EXPECT_EQ(step.Assets(), std::vector{camera_id_});
-    EXPECT_EQ(step.CacheKey().value, "7a1016cfaf284cd2644e383058e2598c978dd31c1ed4825376708af3da8a4084");
+    EXPECT_EQ(step.CacheKey().value, "6a974f11557511dd0d2f24b3c911e5d9528463be34f5c9d1787a643db1ddba7f");
 
     auto const [step_id, _]{database::GetOrCreateStep(db_.get(), StepType::BundleAdjustment, "")};
     EXPECT_NO_THROW(step.Execute(step_id, db_));

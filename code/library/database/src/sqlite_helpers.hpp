@@ -3,6 +3,8 @@
 #include <sqlite3.h>
 
 #include <Eigen/Dense>
+#include <concepts>
+#include <exception>
 #include <span>
 
 #include "database/sqlite_exception.hpp"
@@ -40,7 +42,13 @@ void Bind(sqlite3_stmt* const stmt, int const index, std::string_view value);
 
 void Bind(sqlite3_stmt* const stmt, int const index, int64_t const value);
 
-void Bind(sqlite3_stmt* const stmt, int const index, std::size_t const value);
+// NOTE(Jack): SQLite stores integers as int64_t, so we bind every integer type (int, std::size_t, std::uint64_t, ...)
+// through the int64_t overload. Overloading on the concrete types instead does not work across platforms, because
+// these aliases map to different built-in types (ex. on wasm32 std::size_t is 32 bit).
+template <std::integral T>
+void Bind(sqlite3_stmt* const stmt, int const index, T const value) {
+    Bind(stmt, index, static_cast<int64_t>(value));
+}
 
 void Bind(sqlite3_stmt* const stmt, int const index, double const value);
 

@@ -1,5 +1,5 @@
 macro(AddLibrary)
-    add_library(${LIBRARY_NAME} SHARED
+    add_library(${LIBRARY_NAME}
             ${SRC_FILES}
     )
     target_include_directories(${LIBRARY_NAME} PUBLIC
