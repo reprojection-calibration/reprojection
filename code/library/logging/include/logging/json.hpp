@@ -43,6 +43,9 @@ constexpr int extrinsic_decimals{6};
 
 namespace reprojection {
 
+// WARN(Jack): The JSON library calls to_json(json, value), so here the mutable argument has to come first.
+// WARN(Jack): nlohmann/json calls the to_json() functions, which cppcheck cannot see. It only reports the first one, so
+// this has to stay on the first to_json() in the file.
 // cppcheck-suppress unusedFunction
 inline void to_json(logging::Json& json, Extrinsic const& extrinsic) {
     json = {{"frame_a", extrinsic.frame_a.value},
