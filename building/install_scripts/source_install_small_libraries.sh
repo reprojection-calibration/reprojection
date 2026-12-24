@@ -29,6 +29,17 @@ cmake_build \
 cmake_install \
     "${buildroot}/${name}"
 
+name="json"
+clone_repo \
+    https://github.com/nlohmann/${name}.git \
+    v3.12.0 \
+    "${buildroot}/${name}"
+cmake_build \
+    "${buildroot}/${name}" \
+    -DJSON_BuildTests=OFF
+cmake_install \
+    "${buildroot}/${name}"
+
 name="tomlplusplus"
 clone_repo \
     https://github.com/marzer/${name}.git \

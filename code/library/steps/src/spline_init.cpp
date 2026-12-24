@@ -4,7 +4,6 @@
 #include "database/calib_db.hpp"
 #include "geometry/lie.hpp"
 #include "hashing/hashing.hpp"
-#include "logging/fmt.hpp"
 #include "logging/logging.hpp"
 #include "optimization/visual_inertial.hpp"
 #include "spline/se3_spline.hpp"
@@ -54,11 +53,11 @@ void SplineInit::Execute(StepId const step_id, SqlitePtr const db) const {
     spline::Se3Spline const spline{spline::InitSe3SplineState(invert_frames, 100)};
 
     // TODO(Jack): Should we print out the time handler in more practical units than nanoseconds?
-    log->info(
-        "{{{}, 'num_control_points': {}, 'time_handler': {{'t0_ns': {}, "
-        "'delta_t_ns': {}}}}}",
-        StepLogInfo{Type(), step_id, camera_id_}, spline.Size(),  // LCOV_EXCL_LINE
-        spline.GetTimeHandler().t0_ns_, spline.GetTimeHandler().delta_t_ns_);
+    log->info(logging::ToOneLineJson(
+        StepLogInfo{Type(), step_id, camera_id_},
+        {{"num_control_points", spline.Size()},
+         {"time_handler",
+          {{"t0_ns", spline.GetTimeHandler().t0_ns_}, {"delta_t_ns", spline.GetTimeHandler().delta_t_ns_}}}}));
 
     database::ControlPointsInsert(db.get(), step_id, camera_id_, spline.ControlPoints());
     database::SplineInfoInsert(db.get(), step_id, camera_id_, spline.GetTimeHandler());

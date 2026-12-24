@@ -2,7 +2,6 @@
 
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
-#include "logging/fmt.hpp"
 #include "logging/logging.hpp"
 
 namespace reprojection::steps {
@@ -22,11 +21,13 @@ void TargetInfoStep::Execute(StepId step_id, SqlitePtr const db) const {
     TargetInfo const target_info{target_.target_type, target_.size[0], target_.size[1], target_.unit_dimension,
                                  target_.asymmetric};
 
-    log->info(
-        "{{{}, 'target_info': {{'target_type': {}, 'rows': {}, 'cols': {}, 'unit_dimension': {}, 'asymmetric': "
-        "{}}}}}}}",
-        StepLogInfo{Type(), step_id, target_id_}, ToString(target_info.target_type), target_info.height,
-        target_info.width, target_info.unit_dimension, target_info.asymmetric);
+    log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id, target_id_},
+                                     {{"target_info",
+                                       {{"target_type", ToString(target_info.target_type)},  // LCOV_EXCL_LINE
+                                        {"rows", target_info.height},
+                                        {"cols", target_info.width},
+                                        {"unit_dimension", target_info.unit_dimension},
+                                        {"asymmetric", target_info.asymmetric}}}}));
 
     database::TargetInfoInsert(db.get(), step_id, target_id_, target_info);
 }

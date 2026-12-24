@@ -25,11 +25,13 @@ int main(int argc, char* argv[]) {
     // just one video file/image folder.
     application::Sensors const sensors{application::ParseSensors(app_args->config)};
     if (std::size(sensors.camera_names) > 1 or sensors.imu_name.has_value()) {
-        _log->error(
-            "{{'app': '{}', 'num_cameras': {}, 'imu': {}, 'msg': 'The video-file application is only suitable for "
-            "monocular camera calibration (i.e. only '[cam0]'). Please remove any additional cameras or IMU from the "
-            "configuration file.'}}",
-            "video-file", std::size(sensors.camera_names), sensors.imu_name.has_value());
+        _log->error(logging::ToOneLineJson({{"app", "video-file"},
+                                            {"num_cameras", std::size(sensors.camera_names)},
+                                            {"imu", sensors.imu_name.has_value()},
+                                            {"msg",
+                                             "The video-file application is only suitable for monocular camera "
+                                             "calibration (i.e. only '[cam0]'). Please "
+                                             "remove any additional cameras or IMU from the configuration file."}}));
 
         return EXIT_FAILURE;
     }

@@ -6,7 +6,6 @@
 
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
-#include "logging/fmt.hpp"
 #include "logging/logging.hpp"
 
 #include "extraction_display.hpp"
@@ -60,11 +59,15 @@ void FeatureExtraction::Execute(StepId const step_id, SqlitePtr const db) const 
 
         // LCOV_EXCL_START
         if (std::size(imgs) % 25 == 0) {
-            log->debug(
-                "{{{}, 'num_extracted_targets': {}, 'num_images': {}, 'input_image': {{'timestamp_ns': {}, 'width': "
-                "{}, 'height': {}, 'depth': '{}', 'channels': {}}}}}",
-                StepLogInfo{Type(), step_id, camera_id_}, std::size(extracted_targets), std::size(imgs), timestamp_ns,
-                img.cols, img.rows, cv::depthToString(img.depth()), img.channels());
+            log->debug(logging::ToOneLineJson(StepLogInfo{Type(), step_id, camera_id_},
+                                              {{"num_extracted_targets", std::size(extracted_targets)},
+                                               {"num_images", std::size(imgs)},
+                                               {"input_image",
+                                                {{"timestamp_ns", timestamp_ns},
+                                                 {"width", img.cols},
+                                                 {"height", img.rows},
+                                                 {"depth", cv::depthToString(img.depth())},
+                                                 {"channels", img.channels()}}}}));
         }
 
         if (show_extraction_) {

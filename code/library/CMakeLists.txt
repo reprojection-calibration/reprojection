@@ -47,6 +47,7 @@ find_package(Protobuf REQUIRED)
 find_package(SQLite3 REQUIRED)
 find_package(apriltag REQUIRED)
 find_package(feature_extraction REQUIRED)
+find_package(nlohmann_json REQUIRED)
 find_package(spdlog REQUIRED)
 find_package(tomlplusplus REQUIRED)
 

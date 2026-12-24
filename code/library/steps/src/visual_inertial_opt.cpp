@@ -2,7 +2,7 @@
 
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
-#include "logging/fmt.hpp"
+#include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "optimization/visual_inertial.hpp"
 
@@ -80,11 +80,13 @@ void VisualInertialOpt::Execute(StepId step_id, SqlitePtr const db) const {
                                                        ba_input_, imu_data_)};
     auto const [result, ceres_state]{optimization::VisualInertial::Solve(problem, num_threads_)};
 
-    // TODO(Jack): Add a logging formatter for the vi result.
+    // TODO(Jack): Add a to_json() for the vi result.
     // TOOD(Jack): Should we add a constructor/factory that just lets us update the se3 part?
     Extrinsic const extrinsic_imu_rig{imu_id_, cam0_id_, result.inertial_state.se3_imu_rig};
-    log->info("{{{}, 'extrinsic': {}, 'gravity': [{:.3f}], 'solver_summary': {}}}", StepLogInfo{Type(), step_id},
-              extrinsic_imu_rig, fmt::join(result.inertial_state.gravity_w, ", "), ceres_state.solver_summary);
+    log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id},
+                                     {{"extrinsic", extrinsic_imu_rig},
+                                      {"gravity", logging::Round(result.inertial_state.gravity_w)},  // LCOV_EXCL_LINE
+                                      {"solver_summary", ceres_state.solver_summary}}));
 
     database::SplineInfoInsert(db.get(), step_id, cam0_id_, result.rig.spline.GetTimeHandler());
     database::ControlPointsInsert(db.get(), step_id, cam0_id_, result.rig.spline.ControlPoints());
