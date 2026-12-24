@@ -42,10 +42,11 @@ void CameraInfoStep::Execute(StepId const step_id, SqlitePtr const db) const {
 
     database::CameraInfoInsert(db.get(), step_id, camera_id_, camera_info);
 
-    log->info(logging::ToOneLineJson(
-        StepLogInfo{Type(), step_id, camera_id_},
-        {{"camera_info",
-          {{"camera_model", ToString(camera_model_)}, {"height", img.rows}, {"width", img.cols}}}}));  // LCOV_EXCL_LINE
+    log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id, camera_id_},
+                                     {{"camera_info",
+                                       {{"camera_model", ToString(camera_model_)},  // LCOV_EXCL_LINE
+                                        {"height", camera_info.bounds.v_max},
+                                        {"width", camera_info.bounds.u_max}}}}));
 
     // TODO(Jack): With this one stored sample can we do anything smart like allows reruns even when the source data is
     // gone? We should at least offer the user the chance to view this image in the dashboard.
