@@ -167,9 +167,7 @@ jobs:
 
   application-integration-tests:
     name: ${{ matrix.applications.target }}
-    # NOTE(Jack): We do not use the debug-build here directly but if that fails then there is no point of running the
-    # integration tests.
-    needs: [ debug-build, test-data ]
+    needs: [ code-checks, test-data ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
