@@ -58,18 +58,18 @@ RUN --mount=type=bind,source=${APT_INSTALL_PYENV_DEPS},target=/temporary/${APT_I
 FROM apt-base-stage AS source-build-stage
 
 ARG SOURCE_INSTALL_CERES=building/install_scripts/source_install_ceres.sh
-RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
-    --mount=type=bind,source=${SOURCE_INSTALL_CERES},target=/temporary/${SOURCE_INSTALL_CERES} \
+RUN --mount=type=bind,source=${SOURCE_INSTALL_CERES},target=/temporary/${SOURCE_INSTALL_CERES} \
+    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     /temporary/${SOURCE_INSTALL_CERES}
 
 ARG SOURCE_INSTALL_SMALL_LIBRARIES=building/install_scripts/source_install_small_libraries.sh
-RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
-    --mount=type=bind,source=${SOURCE_INSTALL_SMALL_LIBRARIES},target=/temporary/${SOURCE_INSTALL_SMALL_LIBRARIES} \
+RUN --mount=type=bind,source=${SOURCE_INSTALL_SMALL_LIBRARIES},target=/temporary/${SOURCE_INSTALL_SMALL_LIBRARIES} \
+    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     /temporary/${SOURCE_INSTALL_SMALL_LIBRARIES}
 
 ARG SOURCE_INSTALL_SQLITE=building/install_scripts/source_install_sqlite.sh
-RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
-    --mount=type=bind,source=${SOURCE_INSTALL_SQLITE},target=/temporary/${SOURCE_INSTALL_SQLITE} \
+RUN --mount=type=bind,source=${SOURCE_INSTALL_SQLITE},target=/temporary/${SOURCE_INSTALL_SQLITE} \
+    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
       /temporary/${SOURCE_INSTALL_SQLITE}
 
 
@@ -145,11 +145,11 @@ RUN --mount=type=bind,source=${CODE_CHECKS_PYTHON},target=/temporary/${CODE_CHEC
 FROM base-stage AS python-binding-stage
 
 # TODO(Jack): I wish we could also run the binding c++ side unit tests here but we do not.
-RUN --mount=type=cache,target=/ccache \
-    --mount=type=bind,source=code/library/,target=/temporary/code/library \
+RUN --mount=type=bind,source=code/library/,target=/temporary/code/library \
     --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
-    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
     --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
+    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
+    --mount=type=cache,target=/ccache \
         ${BINDING_BUILD_VENV}/bin/python \
           -m build \
           -Ccmake.define.BUILD_TESTING=OFF  \
@@ -183,8 +183,8 @@ RUN --mount=type=bind,from=python-binding-stage,source=/buildroot/wheels,target=
 
 ARG BUILD_PYTHON_TOOLING=building/scripts/build_python_tooling.sh
 RUN --mount=type=bind,source=${BUILD_PYTHON_TOOLING},target=/temporary/${BUILD_PYTHON_TOOLING} \
-    --mount=type=bind,source=code/thirdparty/schemas/proto,target=${PROTO_DIRECTORY} \
     --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
+    --mount=type=bind,source=code/thirdparty/schemas/proto,target=${PROTO_DIRECTORY} \
     RUN_TESTS=1 /temporary/${BUILD_PYTHON_TOOLING}
 
 
@@ -222,12 +222,12 @@ FROM base-stage AS debug-build-stage
 # NOTE(Jack): We have to use RelWithDebInfo here because Debug runs soooo slow with some tests that do optimizations
 # using ceres autodiff.
 
-RUN --mount=type=cache,target=/ccache \
-    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
+RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     --mount=type=bind,source=code/library/,target=/temporary/code/library \
     --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
-    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
     --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
+    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
+    --mount=type=cache,target=/ccache \
       source ${BINDING_BUILD_VENV}/bin/activate; \
       source /temporary/${SOURCE_INSTALL_UTILS}; \
       cmake_build \
@@ -243,12 +243,12 @@ RUN --mount=type=cache,target=/ccache \
 
 FROM base-stage AS no-gui-build-stage
 
-RUN --mount=type=cache,target=/ccache \
-    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
+RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     --mount=type=bind,source=code/library/,target=/temporary/code/library \
     --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
-    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
     --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
+    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
+    --mount=type=cache,target=/ccache \
       source /temporary/${SOURCE_INSTALL_UTILS}; \
       cmake_build \
         /temporary/code/library \
@@ -283,8 +283,8 @@ COPY --from=code-coverage-stage  /buildroot/coverage-report  /usr/share/nginx/ht
 FROM base-stage AS docs-stage
 
 ARG INSTALL_DOXYGEN=building/install_scripts/install_doxygen.sh
-RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
-    --mount=type=bind,source=${INSTALL_DOXYGEN},target=/temporary/${INSTALL_DOXYGEN} \
+RUN --mount=type=bind,source=${INSTALL_DOXYGEN},target=/temporary/${INSTALL_DOXYGEN} \
+    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
         /temporary/${INSTALL_DOXYGEN}
 
 # WARN(Jack): Do not hard code/copy paste the docs build directory in multiple places!
@@ -292,8 +292,8 @@ RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_
 # calibration config shows that our cmake process is a little out of control.
 RUN --mount=type=bind,source=code/library/,target=/temporary/code/library \
     --mount=type=bind,source=code/resources,target=/temporary/code/resources \
-    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
     --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
+    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
     cmake -B "/buildroot/build-docs" -S "/temporary/code/library" \
         -DBUILD_DOCS=ON; \
     cmake --build "/buildroot/build-docs" --target docs
@@ -328,12 +328,12 @@ ENV PYBIND11_DIR=/buildroot/.venv-binding-build/lib/python3.12/site-packages/pyb
 # need the installed video-file application (REPROJECTION_INSTALL_EXAMPLES=ON) but it is only one small executable.
 FROM base-stage AS release-build-stage
 
-RUN --mount=type=cache,target=/ccache \
-    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
+RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     --mount=type=bind,source=code/library/,target=/temporary/code/library \
     --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
-    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
     --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
+    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
+    --mount=type=cache,target=/ccache \
         source /temporary/${SOURCE_INSTALL_UTILS}; \
         cmake_build \
             /temporary/code/library \
@@ -427,10 +427,10 @@ COPY --from=release-build-stage /opt/reprojection /opt/reprojection
 
 FROM ros1-base-stage AS ros1-release-build-stage
 
-RUN --mount=type=cache,target=/ccache \
-    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
-    --mount=type=bind,source=code/resources/cmake_macros/,target=/temporary/code/resources/cmake_macros \
+RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     --mount=type=bind,source=code/application_ros1/,target=/temporary/code/application_ros1 \
+    --mount=type=bind,source=code/resources/cmake_macros/,target=/temporary/code/resources/cmake_macros \
+    --mount=type=cache,target=/ccache \
         set +u; \
         source /opt/ros/noetic/setup.bash; \
         source /temporary/${SOURCE_INSTALL_UTILS}; \
@@ -447,10 +447,10 @@ RUN --mount=type=cache,target=/ccache \
 
 FROM ros2-base-stage AS ros2-release-build-stage
 
-RUN --mount=type=cache,target=/ccache \
-    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
-    --mount=type=bind,source=code/resources/cmake_macros/,target=/temporary/code/resources/cmake_macros \
+RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     --mount=type=bind,source=code/application_ros2/,target=/temporary/code/application_ros2 \
+    --mount=type=bind,source=code/resources/cmake_macros/,target=/temporary/code/resources/cmake_macros \
+    --mount=type=cache,target=/ccache \
         set +u; \
         source /opt/ros/jazzy/setup.bash; \
         source /temporary/${SOURCE_INSTALL_UTILS}; \
