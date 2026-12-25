@@ -40,20 +40,14 @@ runs:
         path: ccache
         key: ccache-${{ inputs.cache_scope }}-${{ github.sha }}
         restore-keys: ccache-${{ inputs.cache_scope }}-
-    # NOTE(Jack): Docker does not keep cache mounts between CI runs, so this copies ccache into docker here and back out at
-    # the end of the job. It must come after the cache step, because the steps at the end of a job run in reverse order.
     - name: Copy ccache in and out of docker
       if: inputs.ccache == 'true'
       uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
       with:
         cache-map: '{"ccache": "/ccache"}'
-        utility-image: busybox:1@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     - uses: docker/build-push-action@v6
       with:
-        # NOTE(Jack): Build arguments are part of the image layer cache key, so all jobs must set the same launcher.
-        build-args: |
-          CMAKE_CXX_COMPILER_LAUNCHER=ccache
-          ${{ inputs.build-args }}
+        build-args: ${{ inputs.build-args }}
         cache-from: |
           ${{ inputs.cache_scope && format('type=gha,scope={0}', inputs.cache_scope) || '' }}
           ${{ inputs.external_cache_scope && format('type=gha,scope={0}', inputs.external_cache_scope) || '' }}

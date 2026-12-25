@@ -103,17 +103,15 @@ RUN --mount=type=bind,source=building/scripts/requirements-binding-build-env.txt
 
 ENV REPROJECTION_VENV=/buildroot/.venv-reprojection
 
-# NOTE(Jack): Only the CI sets CMAKE_CXX_COMPILER_LAUNCHER (see .github/actions/docker-build/action.yml), and cmake reads
-# it directly from the environment. For local builds it is not set, therefore ccache is not installed and not used, and
-# the /ccache mounts below stay empty.
-ARG CMAKE_CXX_COMPILER_LAUNCHER
-ARG CCACHE_DIR=/ccache
-ARG CCACHE_MAXSIZE=250M
-RUN if [[ "${CMAKE_CXX_COMPILER_LAUNCHER:-}" == "ccache" ]]; then \
-      apt-get update; \
-      apt-get install --no-install-recommends --yes ccache; \
-      rm --force --recursive /var/lib/apt/lists/*; \
-    fi
+# We use ccache so that only changed files are recompiled. CMake uses it because of CMAKE_CXX_COMPILER_LAUNCHER. Docker
+# keeps /ccache between local builds, and .github/actions/docker-build/action.yml keeps it between CI runs.
+RUN apt-get update; \
+    apt-get install --no-install-recommends --yes ccache; \
+    rm --force --recursive /var/lib/apt/lists/*; \
+    mkdir --mode=777 /ccache
+ENV CCACHE_DIR=/ccache
+ENV CCACHE_MAXSIZE=250M
+ENV CMAKE_CXX_COMPILER_LAUNCHER=ccache
 
 
 FROM configuration-stage AS code-checks-stage
