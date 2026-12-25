@@ -5,7 +5,6 @@
 
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
-#include "logging/fmt.hpp"
 #include "logging/logging.hpp"
 
 namespace reprojection::steps {
@@ -32,8 +31,7 @@ void CameraInfoStep::Execute(StepId const step_id, SqlitePtr const db) const {
     auto const sample{image_sampler_()};
     if (not sample) {
         // LCOV_EXCL_START
-        log->error("{{{}, 'msg': 'No images available.'}}", StepLogInfo{Type(), step_id, camera_id_},
-                   ToString(camera_model_));
+        log->error(logging::ToOneLineJson(StepLogInfo{Type(), step_id, camera_id_}, {{"msg", "No images available."}}));
         throw std::runtime_error("CameraInfoStep: no images available.");
         // LCOV_EXCL_STOP
     }
@@ -44,9 +42,11 @@ void CameraInfoStep::Execute(StepId const step_id, SqlitePtr const db) const {
 
     database::CameraInfoInsert(db.get(), step_id, camera_id_, camera_info);
 
-    log->info("{{{}, 'camera_info': {{'camera_model': {}, 'height': {}, 'width': {}}}}}",
-              StepLogInfo{Type(), step_id, camera_id_}, ToString(camera_model_), camera_info.bounds.v_max,
-              camera_info.bounds.u_max);
+    log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id, camera_id_},
+                                     {{"camera_info",
+                                       {{"camera_model", ToString(camera_model_)},  // LCOV_EXCL_LINE
+                                        {"height", camera_info.bounds.v_max},
+                                        {"width", camera_info.bounds.u_max}}}}));
 
     // TODO(Jack): With this one stored sample can we do anything smart like allows reruns even when the source data is
     // gone? We should at least offer the user the chance to view this image in the dashboard.
@@ -55,8 +55,8 @@ void CameraInfoStep::Execute(StepId const step_id, SqlitePtr const db) const {
     std::vector<uchar> buffer;
     if (not cv::imencode(".png", img, buffer)) {
         // LCOV_EXCL_START
-        log->error("{{{}, 'msg': 'cv::imencode() failed at timestamp_ns {}.'}}",
-                   StepLogInfo{Type(), step_id, camera_id_}, timestamp_ns);
+        log->error(logging::ToOneLineJson(StepLogInfo{Type(), step_id, camera_id_},
+                                          {{"msg", "cv::imencode() failed."}, {"timestamp_ns", timestamp_ns}}));
         throw std::runtime_error(
             std::format("CameraInfoStep: cv::imencode() failed at timestamp_ns {}.", timestamp_ns));
         // LCOV_EXCL_STOP

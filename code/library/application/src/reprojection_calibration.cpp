@@ -15,31 +15,6 @@
 
 namespace reprojection::application {
 
-// NOTE(Jack): The logging colors! Having the terminal log all be one single color made it a little hard to interpret
-// sometimes. My preferred solution would have been specifying the color when we initiate the logger in each file but
-// that wasn't super obvious to me and didnt work at the first try. This would be the dream solution:
-//
-//      auto const log{logging::Get("application", LogColor::Magenta)};
-//
-// And then all the log statements in this file that use that logger would be magenta. Our temporary solution because we
-// could not get that to work is really quite hacky and involves putting in some formatting color codes directly into
-// the log message. This is hacky because if for example you write these logs to file the color codes will actually be
-// in the log... that is not so nice. In our application the implementation looks something like:
-//
-//      log->info("\033[35m blah \033[0m", camera);
-//
-// Will log 'blah' in magenta. The first code turns on the color and the end code resets the color. The following colors
-// that we used so far (11.09.2026) are:
-//
-//      \033[32m - green
-//      \033[34m - blue
-//      \033[35m - magenta
-//      \033[0m - reset
-//
-// The only reason we are tolerating such a hard coded hacky (and potentially not portable/clean) solution is because
-// its high impact to the user and we only had to apply it in three or four log statements. If it grows beyond that then
-// we need an official solution as I described at the start of this note.
-
 namespace {
 
 auto const log{logging::Get("application")};

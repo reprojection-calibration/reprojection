@@ -2,7 +2,7 @@
 
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
-#include "logging/fmt.hpp"
+#include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "optimization/bundle_adjustment.hpp"
 
@@ -65,9 +65,9 @@ void StereoRigOpt::Execute(StepId step_id, SqlitePtr const db) const {
     auto const errors{EvaluateResiduals(optimized_problem)};
     database::ReprojectionErrorsInsert(db.get(), step_id, cam_target_ids_, errors);
 
-    log->info("{{{}, 'problem': {}}}}}", StepLogInfo{Type(), step_id}, problem);
-    log->info("{{{}, 'result': {}, 'solver_summary': {}}}}}", StepLogInfo{Type(), step_id}, result,
-              ceres_state.solver_summary);
+    log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id}, {{"problem", problem}}));
+    log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id},
+                                     {{"result", result}, {"solver_summary", ceres_state.solver_summary}}));
 }
 
 }  // namespace reprojection::steps

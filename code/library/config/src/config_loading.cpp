@@ -12,12 +12,8 @@ toml::table LoadConfigFile(fs::path const& cfg_path) {
     try {
         return toml::parse_file(cfg_path.string());
     } catch (toml::parse_error const& err) {
-        std::string const formatted_error_msg{std::format("{{'file': '{}', 'line': {}, 'error': '{}'}}",
-                                                          *err.source().path,       //
-                                                          err.source().begin.line,  //
-                                                          err.description())};
-
-        throw std::runtime_error(formatted_error_msg);
+        throw std::runtime_error(
+            std::format("{}:{}: {}", *err.source().path, err.source().begin.line, err.description()));
     }
 }
 

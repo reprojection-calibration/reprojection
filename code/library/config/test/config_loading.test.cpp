@@ -31,9 +31,8 @@ TEST(ConfigConfigLoading, TestLoadConfigFileBadToml) {
         try { config::LoadConfigFile(misformatted_config_file.Path()); } catch (std::runtime_error const& e) {
             // NOTE(Jack): We cannot hardcode the path file in the expected error message because that is random and
             // changes every time.
-            std::string const error_msg{std::format(
-                "{{'file': '{}', 'line': 2, 'error': 'Error while parsing table header: expected ']', saw '\\n''}}",
-                misformatted_config_file.Path().string())};
+            std::string const error_msg{std::format("{}:2: Error while parsing table header: expected ']', saw '\\n'",
+                                                    misformatted_config_file.Path().string())};
             EXPECT_EQ(std::string(e.what()), error_msg);
 
             // Rethrow so we satisfy the EXPECT_THROW assertion.

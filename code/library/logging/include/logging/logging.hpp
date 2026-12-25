@@ -2,12 +2,24 @@
 
 #include <spdlog/spdlog.h>
 
+#include <string>
+
+#include <nlohmann/json.hpp>
 #include <toml++/toml.hpp>
+
+#include "types/database_types.hpp"
 
 namespace reprojection::logging {
 
+// NOTE(Jack): The ordered version keeps the keys in the order we write them, the default one sorts them alphabetically.
+using Json = nlohmann::ordered_json;
+
 std::shared_ptr<spdlog::logger> Get(std::string const& name);
 
-std::string ToOneLineJson(toml::table const& tbl);
+std::string ToOneLineJson(Json const& json);
+
+std::string ToOneLineJson(StepLogInfo const& info, Json const& fields);
+
+Json ToJson(toml::table const& table);
 
 }  // namespace reprojection::logging

@@ -1,13 +1,11 @@
 #include "steps/stereo_rig_init.hpp"
 
-#include <spdlog/fmt/bundled/ranges.h>
-
 #include <ranges>
 
 #include "calibration/init_methods.hpp"
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
-#include "logging/fmt.hpp"
+#include "logging/json.hpp"
 #include "logging/logging.hpp"
 
 namespace reprojection::steps {
@@ -52,7 +50,7 @@ void StereoRigInit::Execute(StepId step_id, SqlitePtr db) const {
 
     // TODO(Jack): Should we be writing the reprojection errors here? I think that is a really good idea.
 
-    log->info("{{{}, 'result': [{}]}}", StepLogInfo{Type(), step_id}, fmt::join(log_data, ", "));
+    log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id}, {{"result", log_data}}));
 }
 
 }  // namespace reprojection::steps

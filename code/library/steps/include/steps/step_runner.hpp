@@ -1,7 +1,6 @@
 #pragma once
 
 #include "database/calib_db.hpp"
-#include "logging/fmt.hpp"
 #include "logging/logging.hpp"
 #include "types/database_types.hpp"
 #include "types/io.hpp"
@@ -31,7 +30,7 @@ StepId RunStep(WorkflowId const workflow_id, T const& step, SqlitePtr const db) 
     // Regardless if it is a cache hit or miss we need to add it to the assigned workflow.
     database::WorkflowStepUpsert(db.get(), workflow_id, step_id, step.Type(), step.Assets());
 
-    log->info("\033[34m{{{}, 'cache_status': '{}'}}\033[0m", StepLogInfo{step.Type(), step_id}, ToString(cache_status));
+    log->info(logging::ToOneLineJson(StepLogInfo{step.Type(), step_id}, {{"cache_status", ToString(cache_status)}}));
 
     if (cache_status == CacheStatus::CacheHit) {
         return step_id;
@@ -45,7 +44,7 @@ StepId RunStep(WorkflowId const workflow_id, T const& step, SqlitePtr const db) 
     } catch (std::exception const& e) {
         database::StepDelete(db.get(), step_id);
 
-        log->error("{{{}, 'msg': {}}}", StepLogInfo{step.Type(), step_id}, std::string{e.what()});
+        log->error(logging::ToOneLineJson(StepLogInfo{step.Type(), step_id}, {{"msg", e.what()}}));
         throw;
     }
 

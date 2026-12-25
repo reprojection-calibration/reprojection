@@ -3,7 +3,7 @@
 #include "calibration/init_methods.hpp"
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
-#include "logging/fmt.hpp"
+#include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "optimization/visual_inertial.hpp"
 
@@ -43,8 +43,10 @@ void VisualInertialInit::Execute(StepId const step_id, SqlitePtr const db) const
     Array6d const tf_imu_co{aa_imu_co(0), aa_imu_co(1), aa_imu_co(2), 0, 0, 0};
     Extrinsic const extrinsic{imu_id_, cam_id_, tf_imu_co};
 
-    log->info("{{{}, 'extrinsic': {}, 'gravity': [{:.3f}], 'solver_summary': {}}}", StepLogInfo{Type(), step_id},
-              extrinsic, fmt::join(gravity_w, ", "), ceres_state.solver_summary);
+    log->info(
+        logging::ToOneLineJson(StepLogInfo{Type(), step_id}, {{"extrinsic", extrinsic},
+                                                              {"gravity", logging::Round(gravity_w)},  // LCOV_EXCL_LINE
+                                                              {"solver_summary", ceres_state.solver_summary}}));
 
     database::ExtrinsicInsert(db.get(), step_id, extrinsic);
     database::GravityInsert(db.get(), step_id, gravity_w);

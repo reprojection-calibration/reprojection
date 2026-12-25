@@ -5,7 +5,7 @@
 #include "calibration/init_methods.hpp"
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
-#include "logging/fmt.hpp"
+#include "logging/json.hpp"
 #include "logging/logging.hpp"
 
 #include "utilities.hpp"
@@ -37,13 +37,15 @@ void IntrinsicInit::Execute(StepId const step_id, SqlitePtr const db) const {
                                                            targets_, num_threads_)};
     if (not intrinsic.has_value()) {
         // LCOV_EXCL_START
-        log->error("{{{}, 'msg': 'Failed to initialize intrinsics.'}}", StepLogInfo{Type(), step_id, camera_id_});
+        log->error(logging::ToOneLineJson(StepLogInfo{Type(), step_id, camera_id_},
+                                          {{"msg", "Failed to initialize intrinsics."}}));
         throw std::runtime_error("IntrinsicInit: failed to initialize intrinsics.");
         // LCOV_EXCL_STOP
     }
 
-    log->info("{{{}, 'camera_model': '{}', 'intrinsic: {:.3f}}}}}", StepLogInfo{Type(), step_id, camera_id_},
-              ToString(camera_info_.camera_model), fmt::join(*intrinsic, ", "));
+    log->info(logging::ToOneLineJson(
+        StepLogInfo{Type(), step_id, camera_id_},
+        {{"camera_model", ToString(camera_info_.camera_model)}, {"intrinsic", logging::Round(*intrinsic)}}));
 
     database::IntrinsicInsert(db.get(), step_id, camera_id_, camera_info_.camera_model, Intrinsic{*intrinsic});
 }

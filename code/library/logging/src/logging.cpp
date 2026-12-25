@@ -4,8 +4,7 @@
 #include <spdlog/sinks/stdout_color_sinks.h>
 
 #include <memory>
-
-#include "formatting.hpp"
+#include <sstream>
 
 namespace reprojection::logging {
 
@@ -24,11 +23,23 @@ std::shared_ptr<spdlog::logger> Get(std::string const& name) {
     return logger;
 }  // LCOV_EXCL_LINE
 
-std::string ToOneLineJson(toml::table const& tbl) {
-    std::ostringstream oss;
-    oss << toml::json_formatter{tbl};
+std::string ToOneLineJson(Json const& json) { return json.dump(-1, ' ', false, Json::error_handler_t::replace); }
 
-    return CompactPrettyJson(oss.str());
+std::string ToOneLineJson(StepLogInfo const& info, Json const& fields) {
+    Json json{{"step_type", ToString(info.type)}, {"step_id", info.step_id.value}};
+    if (info.asset_id) {
+        json["asset_id"] = info.asset_id->value;
+    }
+    json.update(fields);
+
+    return ToOneLineJson(json);
+}
+
+Json ToJson(toml::table const& table) {
+    std::ostringstream oss;
+    oss << toml::json_formatter{table};
+
+    return Json::parse(oss.str());
 }
 
 }  // namespace reprojection::logging

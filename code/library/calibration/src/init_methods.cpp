@@ -68,8 +68,8 @@ std::optional<ArrayXd> InitializeIntrinsics(CameraModel const camera_model, std:
         double const mean_residual{ceres_state.solver_summary.final_cost / ceres_state.solver_summary.num_residuals};
         cost_intrinsic_map[mean_residual] = intrinsics_i;
 
-        log->debug("{{'focal_length': {}, 'mean_residual': {}, 'num_frames_used': {}}}", f_i, mean_residual,
-                   std::size(initial_poses));
+        log->debug(logging::ToOneLineJson(
+            {{"focal_length", f_i}, {"mean_residual", mean_residual}, {"num_frames_used", std::size(initial_poses)}}));
     }
 
     if (std::size(cost_intrinsic_map) == 0) {
@@ -143,9 +143,10 @@ Array6d StereoExtrinsicInit(Frames const& frames_a, Frames const& frames_b, uint
         num_synced++;
     }
 
-    std::string const log_msg{
-        std::format("{{ 'num_frames_a': {}, 'num_frames_b': {}, 'num_frames_synced': {}, 'approx_sync_delta_ns': {}}}",
-                    std::size(frames_a), std::size(frames_b), num_synced, approx_sync_delta_ns)};
+    std::string const log_msg{logging::ToOneLineJson({{"num_frames_a", std::size(frames_a)},
+                                                      {"num_frames_b", std::size(frames_b)},
+                                                      {"num_frames_synced", num_synced},
+                                                      {"approx_sync_delta_ns", approx_sync_delta_ns}})};
     if (num_synced == 0) {
         log->error(log_msg);  // LCOV_EXCL_LINE
 

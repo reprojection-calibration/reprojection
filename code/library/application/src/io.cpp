@@ -16,26 +16,27 @@ auto const log{logging::Get("application")};
 std::optional<PathConfig> ParseCommandLineInput(int const argc, char const* const argv[]) {
     auto const config_path{GetCommandOption(argv, argv + argc, "--config")};
     if (not config_path) {
-        log->error("Missing --config flag");
+        log->error(logging::ToOneLineJson({{"msg", "Missing --config flag"}}));
         return std::nullopt;
     }
 
     auto const data_path{GetCommandOption(argv, argv + argc, "--data")};
     if (not data_path) {
-        log->error("Missing --data flag");
+        log->error(logging::ToOneLineJson({{"msg", "Missing --data flag"}}));
         return std::nullopt;
     }
 
     auto const workspace_path{GetCommandOption(argv, argv + argc, "--workspace")};
     if (not workspace_path) {
-        log->error("Missing --workspace flag");
+        log->error(logging::ToOneLineJson({{"msg", "Missing --workspace flag"}}));
         return std::nullopt;
     }
 
     PathConfig const path_config{*config_path, *data_path, *workspace_path};
 
-    log->info("{{'config_path': '{}', 'data_path': '{}', 'workspace_dir': '{}'}}", path_config.config_path.string(),
-              path_config.data_path.string(), path_config.workspace_dir.string());
+    log->info(logging::ToOneLineJson({{"config_path", path_config.config_path.string()},
+                                      {"data_path", path_config.data_path.string()},
+                                      {"workspace_dir", path_config.workspace_dir.string()}}));
 
     return path_config;
 }
@@ -46,11 +47,11 @@ std::optional<toml::table> LoadConfig(fs::path const& cfg_path) {
     std::optional<toml::table> cfg;
     try {
         cfg = config::LoadConfigFile(cfg_path);
-        log->info("{{'config_path': '{}', 'config': {}}}", cfg_path.string(), logging::ToOneLineJson(*cfg));
+        log->info(logging::ToOneLineJson({{"config_path", cfg_path.string()}, {"config", logging::ToJson(*cfg)}}));
 
         return cfg;
     } catch (std::exception const& e) {
-        log->error(e.what());
+        log->error(logging::ToOneLineJson({{"msg", e.what()}}));
 
         return std::nullopt;
     }
@@ -58,8 +59,8 @@ std::optional<toml::table> LoadConfig(fs::path const& cfg_path) {
 
 std::optional<SqlitePtr> Open(fs::path const& workspace_dir, fs::path const& data_path) {
     if (std::error_code code; not fs::is_directory(workspace_dir, code)) {
-        log->error("{{'workspace_dir': '{}', 'error_code': {{'value': {}, 'message': '{}'}}}}", workspace_dir.string(),
-                   code.value(), code.message());
+        log->error(logging::ToOneLineJson({{"workspace_dir", workspace_dir.string()},
+                                           {"error_code", {{"value", code.value()}, {"message", code.message()}}}}));
         return std::nullopt;
     } else if (not fs::exists(data_path, code)) {
         // TODO(Jack): The error code message does not make sense to me here. This is why I added the 'fs::exists':
@@ -69,8 +70,9 @@ std::optional<SqlitePtr> Open(fs::path const& workspace_dir, fs::path const& dat
         //
         // which understandably does not communicate that this operation is messaging a failure... Not sure if I am
         // doing something wrong or just do not understand what the error code here actually represents.
-        log->error("{{'data_path': '{}', 'fs::exists': false, 'error_code': {{'value': {}, 'message': '{}'}}}}",
-                   data_path.string(), code.value(), code.message());
+        log->error(logging::ToOneLineJson({{"data_path", data_path.string()},
+                                           {"fs::exists", false},
+                                           {"error_code", {{"value", code.value()}, {"message", code.message()}}}}));
         return std::nullopt;
     }
 
@@ -81,7 +83,7 @@ std::optional<SqlitePtr> Open(fs::path const& workspace_dir, fs::path const& dat
     // If the database already exists then open it, if it does not exist then create and open it.
     fs::path const db_path{workspace_dir / (data_name + ".calib.db3")};
     bool const db_exists{fs::exists(db_path)};
-    log->info("{{'db_path': '{}', 'exists': {}}}", db_path.string(), db_exists);
+    log->info(logging::ToOneLineJson({{"db_path", db_path.string()}, {"exists", db_exists}}));
 
     return database::OpenCalibDb(db_path, not db_exists);
 }

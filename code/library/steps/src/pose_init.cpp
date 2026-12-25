@@ -4,7 +4,7 @@
 #include "calibration/init_methods.hpp"
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
-#include "logging/fmt.hpp"
+#include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "optimization/bundle_adjustment.hpp"
 
@@ -48,7 +48,7 @@ void PoseInit::Execute(StepId step_id, SqlitePtr const db) const {
     // TODO(Jack): That we log the problem here is a little confusing as it is not really a problem but a result, but I
     // think it gives all the information the user could possibly want. But I think there exists a better naming or
     // abstraction somewhere out there.
-    log->info("{{{}, 'problem': {}}}}}", StepLogInfo{Type(), step_id}, problem);
+    log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id}, {{"problem", problem}}));
 }
 
 }  // namespace reprojection::steps

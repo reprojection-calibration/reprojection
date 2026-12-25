@@ -1,6 +1,8 @@
 #include "calibration.hpp"
 
 #include "config/config_parse.hpp"
+#include "logging/json.hpp"
+#include "logging/logging.hpp"
 #include "steps/bundle_adjustment.hpp"
 #include "steps/camera_info.hpp"
 #include "steps/feature_extraction.hpp"
@@ -43,7 +45,7 @@ void RunCalibration(steps::CalibrationContext const& context, ImageInputs const&
     // scale!
     StepId stereo_rig_opt_id{-1};
     if (is_multicam) {
-        log->info("\033[35m{{'stage': 'multi_cam', 'assets': {}}}\033[0m", context.assets.cameras);
+        log->info(logging::ToOneLineJson({{"stage", "multi_cam"}, {"assets", context.assets.cameras}}));
 
         steps::StereoRigInit const stereo_rig_init{cam0.asset_id, context.application.approx_sync_delta_ns, cam_stages,
                                                    db};
@@ -67,8 +69,9 @@ void RunCalibration(steps::CalibrationContext const& context, ImageInputs const&
     if (has_imu) {
         auto const imu_id{context.assets.imu->id};
         // WARN(Jack): Again hardcoding here that the first camera is the reference camera!
-        log->info("\033[35m{{'stage': 'cam_imu', 'assets': [{}, {{'sensor_name': '{}', 'asset_id': {}}}]}}\033[0m",
-                  *context.assets.cameras.begin(), context.assets.imu->config.sensor_name, imu_id.value);
+        log->info(logging::ToOneLineJson(
+            {{"stage", "cam_imu"},
+             {"assets", logging::Json::array({context.assets.cameras.front(), *context.assets.imu})}}));
 
         steps::ImuDataLoading const imu_data_loading_step{imu_id, imu_input->signature, imu_input->source};
         StepId const imu_data_id{steps::RunStep<steps::ImuDataLoading>(context.workflow_id, imu_data_loading_step, db)};
@@ -102,7 +105,7 @@ std::vector<CamStageIds> CamStages(steps::CalibrationContext const& context, Ste
                                    ImageInputs const& image_inputs, SqlitePtr const db) {
     std::vector<CamStageIds> camera_calibrations;
     for (auto const& camera : context.assets.cameras) {
-        log->info("\033[35m{{'stage': 'single_cam', 'asset': {}}}\033[0m", camera);
+        log->info(logging::ToOneLineJson({{"stage", "single_cam"}, {"asset", camera}}));
 
         // NOTE(Jack): The first image in the sampler will get used by the camera info step, and be written to the
         // database as a reference image. I believe that this image is then gone from the image sampler and will not
