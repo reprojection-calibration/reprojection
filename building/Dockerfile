@@ -105,13 +105,14 @@ ENV REPROJECTION_VENV=/buildroot/.venv-reprojection
 
 # We use ccache so that only changed files are recompiled. CMake uses it because of CMAKE_CXX_COMPILER_LAUNCHER. Docker
 # keeps /ccache between local builds, and .github/actions/docker-build/action.yml keeps it between CI runs.
-RUN apt-get update; \
-    apt-get install --no-install-recommends --yes ccache; \
-    rm --force --recursive /var/lib/apt/lists/*; \
-    mkdir --mode=777 /ccache
 ENV CCACHE_DIR=/ccache
 ENV CCACHE_MAXSIZE=250M
 ENV CMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+# This directory is only needed for CLion, which compiles in a running container and usually not as root. CLion starts
+# a new container every time, so the cache is lost unless you add `-v reprojection-ccache:/ccache` to the container
+# settings of the toolchain. Without it everything still compiles, but ccache does not make it any faster.
+RUN mkdir --mode=777 /ccache
 
 
 FROM configuration-stage AS code-checks-stage
