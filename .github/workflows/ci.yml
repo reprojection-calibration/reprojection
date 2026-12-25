@@ -18,10 +18,14 @@ env:
   UBUNTU_24_BASE: &ubuntu_24_base ubuntu:24.04@sha256:186072bba1b2f436cbb91ef2567abca677337cfc786c86e107d25b7072feef0c
 
 jobs:
+  # -- shared by everything below -- #
+
   code-checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: ./.github/actions/docker-build
         with:
           cache_scope: code-checks
@@ -31,91 +35,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: ./.github/actions/docker-build
         with:
           cache_scope: code-checks-python
           target: code-checks-python-stage
 
-  debug-build:
-    needs: code-checks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-      - uses: ./.github/actions/docker-build
-        with:
-          cache_scope: debug-build
-          target: debug-build-stage
-
-  no-gui-build:
-    needs: code-checks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-      - uses: ./.github/actions/docker-build
-        with:
-          cache_scope: no-gui-build
-          external_cache_scope: debug-build
-          target: no-gui-build-stage
-
-  code-coverage-assertion:
-    needs: debug-build
+  # The dependencies that all C++ and python builds start from. Building them here once means that the debug and release
+  # builds share them, and that they are always cached, even if one of the later builds or tests fails.
+  base-image:
+    name: base-image (ubuntu ${{ matrix.ubuntu }})
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/docker-build
         with:
-          cache_scope: code-coverage-assertion
-          external_cache_scope: debug-build
-          target: code-coverage-assertion-stage
-
-  python-tooling:
-    needs: code-checks-python
-    runs-on: ubuntu-latest
-    steps:
-      # Objects stored with git-lfs need to be pulled, we follow the example at this link:
-      # https://github.com/roim/docker-action-lfs/blob/main/.github/workflows/custom-context--working.yml
-      - uses: actions/checkout@v7
-        with:
-          lfs: true
-          submodules: true
-      - run: git lfs pull
-      - uses: ./.github/actions/docker-build
-        with:
-          cache_scope: python-tooling
-          context: .
-          target: python-tooling-stage
-
-  dashboard-smoke-test:
-    needs: python-tooling
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          lfs: true
-          submodules: true
-      - run: git lfs pull
-      - name: Build dashboard smoke test image
-        uses: ./.github/actions/docker-build
-        with:
-          cache_scope: dashboard-smoke-test
-          context: .
-          external_cache_scope: python-tooling
-          load: true
-          tag: reprojection:dashboard-smoke-test-stage
-          target: dashboard-smoke-test-stage
-      # If we do not get a positive health status in 30 seconds the test should fail.
-      - name: Run dashboard smoke test
-        run: |
-          docker run --detach --name dashboard-smoke-test reprojection:dashboard-smoke-test-stage
-          timeout 30s bash -c '
-            until [ "$(docker inspect -f "{{.State.Health.Status}}" dashboard-smoke-test)" = "healthy" ]; do
-              sleep 1
-            done
-          '
+          build-args: BASE_IMAGE=${{ matrix.base }}
+          cache_scope: base-image-${{ matrix.ubuntu }}
+          target: base-stage
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ubuntu: "20.04"
+            base: *ubuntu_20_base
+          - ubuntu: "24.04"
+            base: *ubuntu_24_base
 
   test-data:
     runs-on: ubuntu-latest
@@ -128,7 +74,6 @@ jobs:
         uses: ./.github/actions/docker-build
         with:
           cache_scope: test-data
-          context: .
           load: true
           tag: reprojection:test-data-stage
           target: test-data-stage
@@ -165,148 +110,46 @@ jobs:
           name: test-data-video-file
           path: ${{ runner.temp }}/data/video_file
 
-  application-integration-tests:
-    name: ${{ matrix.applications.target }}
-    needs: [ code-checks, test-data ]
+  # -- debug: tests, coverage and docs -- #
+
+  debug-build:
+    needs: [ base-image, code-checks ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          lfs: true
           submodules: true
-      - run: git lfs pull
       - uses: ./.github/actions/docker-build
         with:
-          build-args: BASE_IMAGE=${{ matrix.applications.base }}
-          cache_scope: ${{ matrix.applications.cache_scope }}
-          context: .
-          external_cache_scope: test-data
-          external_cache_scope_1: ${{ matrix.applications.external_cache_scope_1 }}
-          target: ${{ matrix.applications.target }}
-    strategy:
-      matrix:
-        applications:
-          - base: *ubuntu_20_base
-            cache_scope: ros1-integration-test
-            target: ros1-integration-test-stage
-          - base: *ubuntu_24_base
-            cache_scope: ros2-integration-test
-            external_cache_scope_1: debug-build
-            target: ros2-integration-test-stage
-          - base: *ubuntu_24_base
-            cache_scope: video-file-integration-test
-            external_cache_scope_1: debug-build
-            target: video-file-integration-test-stage
+          cache_scope: debug-build
+          ccache: true
+          external_cache_scope: base-image-24.04
+          target: debug-build-stage
 
-  entrypoint-smoke-tests:
-    name: ${{ matrix.applications.target }}
-    needs: [ application-integration-tests ]
+  code-coverage-assertion:
+    needs: debug-build
     runs-on: ubuntu-latest
     steps:
-      # TODO(Jack): I do not think we need this git lfs pull step anymore.
       - uses: actions/checkout@v7
         with:
-          lfs: true
           submodules: true
-      - run: git lfs pull
-      - name: Build application entrypoint image
-        uses: ./.github/actions/docker-build
+      - uses: ./.github/actions/docker-build
         with:
-          build-args: BASE_IMAGE=${{ matrix.applications.base }}
-          context: .
-          external_cache_scope: test-data
-          external_cache_scope_1: ${{ matrix.applications.external_cache_scope_1 }}
-          load: true
-          tag: reprojection:${{ matrix.applications.target }}
-          target: ${{ matrix.applications.target }}
-      - name: Download data
-        uses: actions/download-artifact@v7
-        with:
-          name: ${{ matrix.applications.data_artifact }}
-          path: ${{ runner.temp }}/data
-      - name: Prepare configuration file
-        run: |
-          config="${RUNNER_TEMP}/data/calibration_config.toml"
-          cp code/test_data/calibration_config.toml "${config}"
-          
-          # NOTE(Jack): The video file application only support the monocular workflow so we need to remove the second 
-          # camera and imu from the config! This also happens in the integration testing.
-          if [[ "${{ matrix.applications.monocular_config || false }}" == "true" ]]; then
-            python3 -m pip install tomli-w
-            python3 building/scripts/extract_monocular_config.py \
-              "${config}" \
-              "${config}"
-          fi
-      - name: Run application
-        run: |
-          docker run --rm \
-            --volume "${RUNNER_TEMP}/data:/data" \
-            reprojection:${{ matrix.applications.target }} \
-            --config /data/calibration_config.toml \
-            --data /data/${{ matrix.applications.data }} \
-            --workspace /data
-      - name: Check outputs
-        run: |
-          # So the user sees something in the GHA web GUI even if the test passes. 
-          ls -lh "${RUNNER_TEMP}/data"
-          
-          # This is just a safety check because the database file actually is already present in the test data before  
-          # the application even runs.
-          db="${RUNNER_TEMP}/data/dataset-calib-imu4_512_16.calib.db3"
-          [[ -f "${db}" ]] || {
-          echo "Calibration database does not exist."
-            exit 1
-          }
-          
-          # This is a kinda hacky way to check that the database file was recently written too. If this is a reliable 
-          # way to check that the application really did what we want, I doubt it... but hey it's only a smoke test :)
-          now="$(date +%s)"
-          modified="$(stat -c %Y "${db}")"
-          age_seconds="$((now - modified))"
-          echo "Database last modified: ${age_seconds}s"
-          if (( age_seconds > 60 )); then
-            echo "Calibration database was not recently updated."
-            exit 1
-          fi
-          
-          # Check that the two report files were created. 
-          [[ -f "${RUNNER_TEMP}/data/dataset-calib-imu4_512_16.calib.pdf" ]] || {
-            echo "PDF report was not generated."
-            exit 1
-          }
-          [[ -f "${RUNNER_TEMP}/data/dataset-calib-imu4_512_16.calib.toml" ]] || {
-            echo "TOML export was not generated."
-            exit 1
-          }
-    strategy:
-      matrix:
-        applications:
-          - base: *ubuntu_20_base
-            data: dataset-calib-imu4_512_16.bag
-            data_artifact: test-data-ros1
-            external_cache_scope_1: ros1-integration-test
-            target: ros1-app-stage
-          - base: *ubuntu_24_base
-            data: dataset-calib-imu4_512_16/
-            data_artifact: test-data-ros2
-            external_cache_scope_1: ros2-integration-test
-            target: ros2-app-stage
-          - base: *ubuntu_24_base
-            data: dataset-calib-imu4_512_16.mp4
-            data_artifact: test-data-video-file
-            external_cache_scope_1: video-file-integration-test
-            monocular_config: true
-            target: video-file-app-stage
+          cache_scope: code-coverage-assertion
+          external_cache_scope: debug-build
+          target: code-coverage-assertion-stage
 
   build-docs-webpage:
     needs: debug-build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: ./.github/actions/docker-build
         with:
           cache_scope: docs
-          external_cache_scope: debug-build
+          external_cache_scope: base-image-24.04
           load: true
           tag: reprojection:docs-stage
           target: docs-stage
@@ -358,3 +201,206 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  no-gui-build:
+    needs: [ base-image, code-checks ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: ./.github/actions/docker-build
+        with:
+          cache_scope: no-gui-build
+          ccache: true
+          external_cache_scope: base-image-24.04
+          target: no-gui-build-stage
+
+  # -- python -- #
+
+  python-tooling:
+    needs: base-image
+    runs-on: ubuntu-latest
+    steps:
+      # Objects stored with git-lfs need to be pulled, we follow the example at this link:
+      # https://github.com/roim/docker-action-lfs/blob/main/.github/workflows/custom-context--working.yml
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+          submodules: true
+      - run: git lfs pull
+      - uses: ./.github/actions/docker-build
+        with:
+          cache_scope: python-tooling
+          ccache: true
+          external_cache_scope: base-image-24.04
+          target: python-tooling-stage
+
+  dashboard-smoke-test:
+    needs: python-tooling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+          submodules: true
+      - run: git lfs pull
+      - name: Build dashboard smoke test image
+        uses: ./.github/actions/docker-build
+        with:
+          cache_scope: dashboard-smoke-test
+          external_cache_scope: python-tooling
+          load: true
+          tag: reprojection:dashboard-smoke-test-stage
+          target: dashboard-smoke-test-stage
+      # If we do not get a positive health status in 30 seconds the test should fail.
+      - name: Run dashboard smoke test
+        run: |
+          docker run --detach --name dashboard-smoke-test reprojection:dashboard-smoke-test-stage
+          timeout 30s bash -c '
+            until [ "$(docker inspect -f "{{.State.Health.Status}}" dashboard-smoke-test)" = "healthy" ]; do
+              sleep 1
+            done
+          '
+
+  # -- release: the applications -- #
+  # These do not wait for the code checks or the debug build. If those fail the pipeline still fails.
+
+  # The library as it is used by the applications. The ROS1 application needs ubuntu 20.04, the others share 24.04.
+  release-build:
+    name: release-build (ubuntu ${{ matrix.ubuntu }})
+    needs: base-image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: ./.github/actions/docker-build
+        with:
+          build-args: BASE_IMAGE=${{ matrix.base }}
+          cache_scope: release-build-${{ matrix.ubuntu }}
+          ccache: true
+          external_cache_scope: base-image-${{ matrix.ubuntu }}
+          target: release-build-stage
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ubuntu: "20.04"
+            base: *ubuntu_20_base
+          - ubuntu: "24.04"
+            base: *ubuntu_24_base
+
+  # Every application image is built once and then both tests run on that image.
+  applications:
+    name: ${{ matrix.application }}-app
+    needs: [ python-tooling, release-build, test-data ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Build application image
+        uses: ./.github/actions/docker-build
+        with:
+          build-args: BASE_IMAGE=${{ matrix.base }}
+          cache_scope: ${{ matrix.application }}-app
+          ccache: true
+          external_cache_scope: release-build-${{ matrix.ubuntu }}
+          external_cache_scope_1: python-tooling
+          load: true
+          tag: reprojection:${{ matrix.application }}-app
+          target: ${{ matrix.application }}-app-stage
+      - name: Download data
+        uses: actions/download-artifact@v7
+        with:
+          name: test-data-${{ matrix.application }}
+          path: ${{ runner.temp }}/data
+      - name: Prepare configuration file
+        run: |
+          config="${RUNNER_TEMP}/data/calibration_config.toml"
+          cp code/test_data/calibration_config.toml "${config}"
+
+          # NOTE(Jack): The video file application only support the monocular workflow so we need to remove the second
+          # camera and imu from the config!
+          if [[ "${{ matrix.application }}" == "video-file" ]]; then
+            python3 -m pip install tomli-w
+            python3 building/scripts/extract_monocular_config.py \
+              "${config}" \
+              "${config}"
+          fi
+      # NOTE(Jack): The integration test gets its own copy of the data because it writes to the calibration database and
+      # the entrypoint smoke test must start with an unused one.
+      - name: Run integration test
+        run: |
+          cp --recursive "${RUNNER_TEMP}/data" "${RUNNER_TEMP}/data-integration-test"
+
+          docker run --rm \
+            --entrypoint /bin/bash \
+            --env DATA=/data/${{ matrix.data }} \
+            --volume "${RUNNER_TEMP}/data-integration-test:/data" \
+            --volume "${PWD}/building/scripts/integration_test.sh:/temporary/integration_test.sh:ro" \
+            reprojection:${{ matrix.application }}-app \
+            -c '
+              for ros_setup in /opt/ros/*/setup.bash; do
+                if [[ -f "${ros_setup}" ]]; then source "${ros_setup}"; fi
+              done
+              /temporary/integration_test.sh
+            '
+      - name: Run entrypoint smoke test
+        run: |
+          docker run --rm \
+            --volume "${RUNNER_TEMP}/data:/data" \
+            reprojection:${{ matrix.application }}-app \
+            --config /data/calibration_config.toml \
+            --data /data/${{ matrix.data }} \
+            --workspace /data
+      - name: Check entrypoint smoke test outputs
+        run: |
+          # So the user sees something in the GHA web GUI even if the test passes. 
+          ls -lh "${RUNNER_TEMP}/data"
+          
+          # This is just a safety check because the database file actually is already present in the test data before  
+          # the application even runs.
+          db="${RUNNER_TEMP}/data/dataset-calib-imu4_512_16.calib.db3"
+          [[ -f "${db}" ]] || {
+          echo "Calibration database does not exist."
+            exit 1
+          }
+          
+          # This is a kinda hacky way to check that the database file was recently written too. If this is a reliable 
+          # way to check that the application really did what we want, I doubt it... but hey it's only a smoke test :)
+          now="$(date +%s)"
+          modified="$(stat -c %Y "${db}")"
+          age_seconds="$((now - modified))"
+          echo "Database last modified: ${age_seconds}s"
+          if (( age_seconds > 60 )); then
+            echo "Calibration database was not recently updated."
+            exit 1
+          fi
+          
+          # Check that the two report files were created. 
+          [[ -f "${RUNNER_TEMP}/data/dataset-calib-imu4_512_16.calib.pdf" ]] || {
+            echo "PDF report was not generated."
+            exit 1
+          }
+          [[ -f "${RUNNER_TEMP}/data/dataset-calib-imu4_512_16.calib.toml" ]] || {
+            echo "TOML export was not generated."
+            exit 1
+          }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - application: ros1
+            base: *ubuntu_20_base
+            data: dataset-calib-imu4_512_16.bag
+            ubuntu: "20.04"
+          - application: ros2
+            base: *ubuntu_24_base
+            data: dataset-calib-imu4_512_16/
+            ubuntu: "24.04"
+          - application: video-file
+            base: *ubuntu_24_base
+            data: dataset-calib-imu4_512_16.mp4
+            ubuntu: "24.04"

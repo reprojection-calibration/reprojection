@@ -8,7 +8,9 @@ inputs:
     required: false
   cache_scope:
     required: false
-  context:
+  ccache:
+    description: "Keep the compiler cache between runs. Requires a cache_scope."
+    default: false
     required: false
   external_cache_scope:
     required: false
@@ -29,16 +31,55 @@ runs:
   using: "composite"
   steps:
     - uses: docker/setup-buildx-action@v3
+    - name: Restore ccache
+      if: inputs.ccache == 'true'
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ccache-${{ inputs.cache_scope }}-${{ github.sha }}
+        restore-keys: ccache-${{ inputs.cache_scope }}-
+    - name: Copy ccache into docker
+      if: inputs.ccache == 'true'
+      shell: bash
+      run: |
+        mkdir --parents "${RUNNER_TEMP}/ccache"
+        docker buildx build \
+          --file "${GITHUB_ACTION_PATH}/ccache.Dockerfile" \
+          --target load-stage \
+          "${RUNNER_TEMP}/ccache"
     - uses: docker/build-push-action@v6
       with:
-        build-args: ${{ inputs.build-args }}
+        # NOTE(Jack): Build arguments are part of the image layer cache key, so all jobs must set the same launcher.
+        build-args: |
+          CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          ${{ inputs.build-args }}
         cache-from: |
           ${{ inputs.cache_scope && format('type=gha,scope={0}', inputs.cache_scope) || '' }}
           ${{ inputs.external_cache_scope && format('type=gha,scope={0}', inputs.external_cache_scope) || '' }}
           ${{ inputs.external_cache_scope_1 && format('type=gha,scope={0}', inputs.external_cache_scope_1) || '' }}
         cache-to: ${{ inputs.cache_scope && format('type=gha,mode=max,scope={0}', inputs.cache_scope) || '' }}
-        context: ${{ inputs.context }}
+        # NOTE(Jack): All jobs must use the same type of context (local and not git), otherwise it is not guaranteed that
+        # they can reuse the image layers from each other.
+        context: .
         file: ${{ inputs.file }}
         load: ${{ inputs.load }}
         tags: ${{ inputs.tag && format('{0}', inputs.tag) || '' }}
         target: ${{ inputs.target }}
+    # NOTE(Jack): We also save the compiler cache when the build failed (ex. because of a failing test), so that the
+    # next push with the fix does not need to compile everything again.
+    - name: Copy ccache out of docker
+      if: ${{ !cancelled() && inputs.ccache == 'true' }}
+      shell: bash
+      run: |
+        rm --force --recursive "${RUNNER_TEMP}/ccache"
+        docker buildx build \
+          --file "${GITHUB_ACTION_PATH}/ccache.Dockerfile" \
+          --output "type=local,dest=${RUNNER_TEMP}/ccache" \
+          --target save-stage \
+          "${GITHUB_ACTION_PATH}"
+    - name: Save ccache
+      if: ${{ !cancelled() && inputs.ccache == 'true' }}
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ccache-${{ inputs.cache_scope }}-${{ github.sha }}

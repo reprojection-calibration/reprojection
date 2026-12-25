@@ -103,6 +103,18 @@ RUN --mount=type=bind,source=building/scripts/requirements-binding-build-env.txt
 
 ENV REPROJECTION_VENV=/buildroot/.venv-reprojection
 
+# NOTE(Jack): Only the CI sets CMAKE_CXX_COMPILER_LAUNCHER (see .github/actions/docker-build/action.yml), and cmake reads
+# it directly from the environment. For local builds it is not set, therefore ccache is not installed and not used, and
+# the /ccache mounts below stay empty.
+ARG CMAKE_CXX_COMPILER_LAUNCHER
+ARG CCACHE_DIR=/ccache
+ARG CCACHE_MAXSIZE=250M
+RUN if [[ "${CMAKE_CXX_COMPILER_LAUNCHER:-}" == "ccache" ]]; then \
+      apt-get update; \
+      apt-get install --no-install-recommends --yes ccache; \
+      rm --force --recursive /var/lib/apt/lists/*; \
+    fi
+
 
 FROM configuration-stage AS code-checks-stage
 
@@ -135,7 +147,8 @@ RUN --mount=type=bind,source=${CODE_CHECKS_PYTHON},target=/temporary/${CODE_CHEC
 FROM base-stage AS python-binding-stage
 
 # TODO(Jack): I wish we could also run the binding c++ side unit tests here but we do not.
-RUN --mount=type=bind,source=code/library/,target=/temporary/code/library \
+RUN --mount=type=cache,target=/ccache \
+    --mount=type=bind,source=code/library/,target=/temporary/code/library \
     --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
     --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
     --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
@@ -211,7 +224,8 @@ FROM base-stage AS debug-build-stage
 # NOTE(Jack): We have to use RelWithDebInfo here because Debug runs soooo slow with some tests that do optimizations
 # using ceres autodiff.
 
-RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
+RUN --mount=type=cache,target=/ccache \
+    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     --mount=type=bind,source=code/library/,target=/temporary/code/library \
     --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
     --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
@@ -231,7 +245,8 @@ RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_
 
 FROM base-stage AS no-gui-build-stage
 
-RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
+RUN --mount=type=cache,target=/ccache \
+    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     --mount=type=bind,source=code/library/,target=/temporary/code/library \
     --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
     --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
@@ -310,31 +325,13 @@ ENV PYBIND11_DIR=/buildroot/.venv-binding-build/lib/python3.12/site-packages/pyb
 
 
 # NOTE(Jack): In the CI pipeline and for local development we often need debugging and code coverage, therefore we do
-# Debug builds. However for applications we want them to be as fast as possible so we need a Release type build. We add
-# this stage to host that build so that it can be used by all applications.
-# NOT EXECUTED IN CI!!!
-FROM base-stage AS library-release-build-stage
-
-RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
-    --mount=type=bind,source=code/library/,target=/temporary/code/library \
-    --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
-    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
-    --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
-        source /temporary/${SOURCE_INSTALL_UTILS}; \
-        cmake_build \
-            /temporary/code/library \
-            -DCMAKE_INSTALL_PREFIX=/opt/reprojection; \
-        cmake_install \
-          /temporary/code/library
-
-# TODO(Jack): This is terrible... What we have here is basically completely copy pasted from library-release-build-stage
-# except that here we set INSTALL_EXAMPLES=ON. This all comes from the fact that we have no real packaging solution and
-# cannot specify which parts to install where. Instead we have to rebuild the entire thing because in the dependent
-# stages we copy the entire /opt/reprojection folder. We need to use something like cpack to solve this and eliminate
-# the duplication.
+# Debug builds. However for applications we want them to be as fast as possible so we need a Release type build. All
+# applications use this stage, therefore we only need to build it once per ubuntu version. The ROS applications do not
+# need the installed video-file application (REPROJECTION_INSTALL_EXAMPLES=ON) but it is only one small executable.
 FROM base-stage AS release-build-stage
 
-RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
+RUN --mount=type=cache,target=/ccache \
+    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     --mount=type=bind,source=code/library/,target=/temporary/code/library \
     --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
     --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
@@ -418,7 +415,7 @@ ARG INSTALL_ROS1=building/install_scripts/install_ros1.sh
 RUN --mount=type=bind,source=${INSTALL_ROS1},target=/temporary/${INSTALL_ROS1} \
     /temporary/${INSTALL_ROS1}
 
-COPY --from=library-release-build-stage /opt/reprojection /opt/reprojection
+COPY --from=release-build-stage /opt/reprojection /opt/reprojection
 
 
 FROM base-stage AS ros2-base-stage
@@ -427,12 +424,13 @@ ARG INSTALL_ROS2=building/install_scripts/install_ros2.sh
 RUN --mount=type=bind,source=${INSTALL_ROS2},target=/temporary/${INSTALL_ROS2} \
     /temporary/${INSTALL_ROS2}
 
-COPY --from=library-release-build-stage /opt/reprojection /opt/reprojection
+COPY --from=release-build-stage /opt/reprojection /opt/reprojection
 
 
 FROM ros1-base-stage AS ros1-release-build-stage
 
-RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
+RUN --mount=type=cache,target=/ccache \
+    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     --mount=type=bind,source=code/resources/cmake_macros/,target=/temporary/code/resources/cmake_macros \
     --mount=type=bind,source=code/application_ros1/,target=/temporary/code/application_ros1 \
         set +u; \
@@ -451,7 +449,8 @@ RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_
 
 FROM ros2-base-stage AS ros2-release-build-stage
 
-RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
+RUN --mount=type=cache,target=/ccache \
+    --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \
     --mount=type=bind,source=code/resources/cmake_macros/,target=/temporary/code/resources/cmake_macros \
     --mount=type=bind,source=code/application_ros2/,target=/temporary/code/application_ros2 \
         set +u; \
@@ -466,55 +465,6 @@ RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_
             "/temporary/code/application_ros2"; \
         cmake_install \
             "/temporary/code/application_ros2"
-
-FROM ros1-base-stage AS ros1-integration-test-stage
-
-COPY code/test_data/calibration_config.toml /data/calibration_config.toml
-COPY --from=test-data-stage /data/ros1 /data
-COPY --from=ros1-release-build-stage /opt/reprojection /opt/reprojection
-
-ARG INTEGRATION_TEST=building/scripts/integration_test.sh
-RUN --mount=type=bind,source=${INTEGRATION_TEST},target=/temporary/${INTEGRATION_TEST} \
-    set +u; \
-    source /opt/ros/noetic/setup.bash; \
-    export APP="/opt/reprojection/bin/application_ros1.reprojection_app"; \
-    export DATA="/data/dataset-calib-imu4_512_16.bag"; \
-    /temporary/${INTEGRATION_TEST}
-
-
-FROM ros2-base-stage AS ros2-integration-test-stage
-
-COPY code/test_data/calibration_config.toml /data/calibration_config.toml
-COPY --from=test-data-stage /data/ros2 /data
-COPY --from=ros2-release-build-stage /opt/reprojection /opt/reprojection
-
-ARG INTEGRATION_TEST=building/scripts/integration_test.sh
-RUN --mount=type=bind,source=${INTEGRATION_TEST},target=/temporary/${INTEGRATION_TEST} \
-    set +u; \
-    source /opt/ros/jazzy/setup.bash; \
-    export APP="/opt/reprojection/bin/application_ros2.reprojection_app"; \
-    export DATA="/data/dataset-calib-imu4_512_16/"; \
-    /temporary/${INTEGRATION_TEST}
-
-FROM base-stage AS video-file-integration-test-stage
-
-COPY code/test_data/calibration_config.toml /data/calibration_config.toml
-COPY --from=test-data-stage /data/video_file /data
-COPY --from=release-build-stage /opt/reprojection /opt/reprojection
-
-
-# As of 01.09.2026 the video-file application only supports monocular camera calibration.
-# TODO(Jack): Should we install the extra toml package we need here in one of the venvs and use that?
-ARG EXTRACT_MONOCULAR_CONFIG=building/scripts/extract_monocular_config.py
-RUN --mount=type=bind,source=${EXTRACT_MONOCULAR_CONFIG},target=/temporary/${EXTRACT_MONOCULAR_CONFIG} \
-    pip install tomli-w; \
-    python3 /temporary/${EXTRACT_MONOCULAR_CONFIG} /data/calibration_config.toml /data/calibration_config.toml
-
-ARG INTEGRATION_TEST=building/scripts/integration_test.sh
-RUN --mount=type=bind,source=${INTEGRATION_TEST},target=/temporary/${INTEGRATION_TEST} \
-    export APP="/opt/reprojection/bin/application.calibration"; \
-    export DATA="/data/dataset-calib-imu4_512_16.mp4"; \
-    /temporary/${INTEGRATION_TEST}
 
 
 FROM ros1-base-stage AS ros1-app-stage
