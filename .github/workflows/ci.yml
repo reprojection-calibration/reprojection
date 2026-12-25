@@ -11,6 +11,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# Read-only access for all jobs. A job that needs more has to set its own permissions (ex. deploy-docs-webpage).
+permissions:
+  contents: read
+
 # NOTE(Jack): I wish that we could have use the "regular" github actions variable style here, but for whatever reason
 # that does not work at least in matrix builds which means we have to use yaml anchors here.
 env:

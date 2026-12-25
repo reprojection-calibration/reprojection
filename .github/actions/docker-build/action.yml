@@ -31,22 +31,23 @@ runs:
   using: "composite"
   steps:
     - uses: docker/setup-buildx-action@v3
-    - name: Restore ccache
+    # NOTE(Jack): A cache cannot be overwritten, so every commit starts from the newest cache and saves a new one.
+    # https://github.com/actions/cache/blob/main/tips-and-workarounds.md#update-a-cache
+    - name: Restore and save ccache
       if: inputs.ccache == 'true'
-      uses: actions/cache/restore@v5
+      uses: actions/cache@v5
       with:
-        path: ${{ runner.temp }}/ccache
+        path: ccache
         key: ccache-${{ inputs.cache_scope }}-${{ github.sha }}
         restore-keys: ccache-${{ inputs.cache_scope }}-
-    - name: Copy ccache into docker
+    # NOTE(Jack): Docker does not keep cache mounts between CI runs, so this copies ccache into docker here and back out at
+    # the end of the job. It must come after the cache step, because the steps at the end of a job run in reverse order.
+    - name: Copy ccache in and out of docker
       if: inputs.ccache == 'true'
-      shell: bash
-      run: |
-        mkdir --parents "${RUNNER_TEMP}/ccache"
-        docker buildx build \
-          --file "${GITHUB_ACTION_PATH}/ccache.Dockerfile" \
-          --target load-stage \
-          "${RUNNER_TEMP}/ccache"
+      uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
+      with:
+        cache-map: '{"ccache": "/ccache"}'
+        utility-image: busybox:1@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     - uses: docker/build-push-action@v6
       with:
         # NOTE(Jack): Build arguments are part of the image layer cache key, so all jobs must set the same launcher.
@@ -65,21 +66,3 @@ runs:
         load: ${{ inputs.load }}
         tags: ${{ inputs.tag && format('{0}', inputs.tag) || '' }}
         target: ${{ inputs.target }}
-    # NOTE(Jack): We also save the compiler cache when the build failed (ex. because of a failing test), so that the
-    # next push with the fix does not need to compile everything again.
-    - name: Copy ccache out of docker
-      if: ${{ !cancelled() && inputs.ccache == 'true' }}
-      shell: bash
-      run: |
-        rm --force --recursive "${RUNNER_TEMP}/ccache"
-        docker buildx build \
-          --file "${GITHUB_ACTION_PATH}/ccache.Dockerfile" \
-          --output "type=local,dest=${RUNNER_TEMP}/ccache" \
-          --target save-stage \
-          "${GITHUB_ACTION_PATH}"
-    - name: Save ccache
-      if: ${{ !cancelled() && inputs.ccache == 'true' }}
-      uses: actions/cache/save@v5
-      with:
-        path: ${{ runner.temp }}/ccache
-        key: ccache-${{ inputs.cache_scope }}-${{ github.sha }}
