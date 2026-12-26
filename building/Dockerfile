@@ -109,9 +109,8 @@ ENV CCACHE_DIR=/ccache
 ENV CCACHE_MAXSIZE=250M
 ENV CMAKE_CXX_COMPILER_LAUNCHER=ccache
 
-# This directory is only needed for CLion, which compiles in a running container and usually not as root. CLion starts
-# a new container every time, so the cache is lost unless you add `-v reprojection-ccache:/ccache` to the container
-# settings of the toolchain. Without it everything still compiles, but ccache does not make it any faster.
+# Only needed when compiling in a running container as non-root (ex. CLion), see the "Developers" section of the README.
+RUN mkdir --mode=777 /ccache
 RUN mkdir --mode=777 /ccache
 
 

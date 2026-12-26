@@ -121,3 +121,8 @@ from a TUM-VIO calibration sequence.
 
     git lfs pull
 
+If you compile inside the `development` image, for example with a CLion Docker toolchain, mount a volume for ccache.
+Otherwise the compiler cache is lost every time the container is removed. In CLion, add this to the "Container Settings"
+of the toolchain:
+
+    -v reprojection-ccache:/ccache
