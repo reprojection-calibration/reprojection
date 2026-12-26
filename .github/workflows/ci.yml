@@ -29,6 +29,7 @@ jobs:
           submodules: true
       - uses: ./.github/actions/docker-build
         with:
+          build-args: BASE_IMAGE=${{ env.UBUNTU_24_BASE }}
           cache_scope: code-checks
           target: code-checks-stage
 
@@ -118,6 +119,7 @@ jobs:
           submodules: true
       - uses: ./.github/actions/docker-build
         with:
+          build-args: BASE_IMAGE=${{ env.UBUNTU_24_BASE }}
           cache_scope: debug-build
           ccache: true
           external_cache_scope: base-image-24.04
@@ -132,6 +134,7 @@ jobs:
           submodules: true
       - uses: ./.github/actions/docker-build
         with:
+          build-args: BASE_IMAGE=${{ env.UBUNTU_24_BASE }}
           cache_scope: code-coverage-assertion
           external_cache_scope: debug-build
           target: code-coverage-assertion-stage
@@ -145,6 +148,7 @@ jobs:
           submodules: true
       - uses: ./.github/actions/docker-build
         with:
+          build-args: BASE_IMAGE=${{ env.UBUNTU_24_BASE }}
           cache_scope: docs
           external_cache_scope: base-image-24.04
           load: true
@@ -207,6 +211,7 @@ jobs:
           submodules: true
       - uses: ./.github/actions/docker-build
         with:
+          build-args: BASE_IMAGE=${{ env.UBUNTU_24_BASE }}
           cache_scope: no-gui-build
           ccache: true
           external_cache_scope: base-image-24.04
@@ -225,6 +230,7 @@ jobs:
       - run: git lfs pull
       - uses: ./.github/actions/docker-build
         with:
+          build-args: BASE_IMAGE=${{ env.UBUNTU_24_BASE }}
           cache_scope: python-tooling
           ccache: true
           external_cache_scope: base-image-24.04
@@ -242,6 +248,7 @@ jobs:
       - name: Build dashboard smoke test image
         uses: ./.github/actions/docker-build
         with:
+          build-args: BASE_IMAGE=${{ env.UBUNTU_24_BASE }}
           cache_scope: dashboard-smoke-test
           external_cache_scope: python-tooling
           load: true
