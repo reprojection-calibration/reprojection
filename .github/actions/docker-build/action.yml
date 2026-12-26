@@ -8,7 +8,9 @@ inputs:
     required: false
   cache_scope:
     required: false
-  context:
+  ccache:
+    description: "Keep the compiler cache between runs. Requires a cache_scope."
+    default: false
     required: false
   external_cache_scope:
     required: false
@@ -29,6 +31,20 @@ runs:
   using: "composite"
   steps:
     - uses: docker/setup-buildx-action@v3
+    # NOTE(Jack): A cache cannot be overwritten, so every commit starts from the newest cache and saves a new one.
+    # https://github.com/actions/cache/blob/main/tips-and-workarounds.md#update-a-cache
+    - name: Restore and save ccache
+      if: inputs.ccache == 'true'
+      uses: actions/cache@v5
+      with:
+        path: ccache
+        key: ccache-${{ inputs.cache_scope }}-${{ github.sha }}
+        restore-keys: ccache-${{ inputs.cache_scope }}-
+    - name: Copy ccache in and out of docker
+      if: inputs.ccache == 'true'
+      uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
+      with:
+        cache-map: '{"ccache": "/ccache"}'
     - uses: docker/build-push-action@v6
       with:
         build-args: ${{ inputs.build-args }}
@@ -37,7 +53,9 @@ runs:
           ${{ inputs.external_cache_scope && format('type=gha,scope={0}', inputs.external_cache_scope) || '' }}
           ${{ inputs.external_cache_scope_1 && format('type=gha,scope={0}', inputs.external_cache_scope_1) || '' }}
         cache-to: ${{ inputs.cache_scope && format('type=gha,mode=max,scope={0}', inputs.cache_scope) || '' }}
-        context: ${{ inputs.context }}
+        # NOTE(Jack): All jobs must use the same type of context (local and not git), otherwise it is not guaranteed that
+        # they can reuse the image layers from each other.
+        context: .
         file: ${{ inputs.file }}
         load: ${{ inputs.load }}
         tags: ${{ inputs.tag && format('{0}', inputs.tag) || '' }}
