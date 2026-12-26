@@ -1,8 +1,6 @@
 name: "Docker Build Composite Action"
 description: "Docker build with cache and optional build arguments."
 
-# TODO(Jack): Allow the user to to use multiple external cache scopes (if it becomes needed).
-
 inputs:
   build-args:
     required: false
@@ -31,13 +29,18 @@ runs:
   using: "composite"
   steps:
     - uses: docker/setup-buildx-action@v3
-    # NOTE(Jack): A cache cannot be overwritten, so every commit starts from the newest cache and saves a new one.
-    # https://github.com/actions/cache/blob/main/tips-and-workarounds.md#update-a-cache
     - name: Restore and save ccache
       if: inputs.ccache == 'true'
       uses: actions/cache@v5
       with:
         path: ccache
+        # NOTE(Jack): Caches are immutable which forces us to write a new one each time. This logic to construct the `key`
+        # and `restore-key` are how we ensure if an existing matching cache exists we read that (`restore-key`) and the `key`
+        # itself is the value assigned to the new cache which will be saved, which is basically and edited version of
+        # cache that we restored (assuming it already existed and was a cache hit). The downside of the immutable cache
+        # is that the caches can build up in the GHA cache and take up space. Should not be a real problem.
+        # For the official docs on the topic see:
+        #   https://github.com/actions/cache/blob/main/tips-and-workarounds.md#update-a-cache
         key: ccache-${{ inputs.cache_scope }}-${{ github.sha }}
         restore-keys: ccache-${{ inputs.cache_scope }}-
     - name: Copy ccache in and out of docker
@@ -53,8 +56,6 @@ runs:
           ${{ inputs.external_cache_scope && format('type=gha,scope={0}', inputs.external_cache_scope) || '' }}
           ${{ inputs.external_cache_scope_1 && format('type=gha,scope={0}', inputs.external_cache_scope_1) || '' }}
         cache-to: ${{ inputs.cache_scope && format('type=gha,mode=max,scope={0}', inputs.cache_scope) || '' }}
-        # NOTE(Jack): All jobs must use the same type of context (local and not git), otherwise it is not guaranteed that
-        # they can reuse the image layers from each other.
         context: .
         file: ${{ inputs.file }}
         load: ${{ inputs.load }}
