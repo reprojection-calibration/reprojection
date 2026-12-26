@@ -364,6 +364,19 @@ COPY code/test_data/dataset-calib-imu4_512_16.calib.db3 /data/ros1/dataset-calib
 COPY code/test_data/dataset-calib-imu4_512_16.calib.db3 /data/ros2/dataset-calib-imu4_512_16.calib.db3
 COPY code/test_data/dataset-calib-imu4_512_16.calib.db3 /data/video_file/dataset-calib-imu4_512_16.calib.db3
 
+COPY code/test_data/calibration_config.toml /data/ros1/calibration_config.toml
+COPY code/test_data/calibration_config.toml /data/ros2/calibration_config.toml
+
+# NOTE(Jack): The video file application only support the monocular workflow so we need to remove the second camera and
+# imu from the config!
+ARG EXTRACT_MONOCULAR_CONFIG=building/scripts/extract_monocular_config.py
+RUN --mount=type=bind,source=${EXTRACT_MONOCULAR_CONFIG},target=/temporary/${EXTRACT_MONOCULAR_CONFIG} \
+    --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
+    pip install tomli-w && \
+    python3 /temporary/${EXTRACT_MONOCULAR_CONFIG} \
+      /temporary/code/test_data/calibration_config.toml \
+      /data/video_file/calibration_config.toml
+
 # TODO(Jack): Even though I did not expect the cache key for the ROS1 and ROS2 feature extraction to be the exact same
 # (due to timestamp handling - double vs. int), they are the same. Also the removal of the IMU data is the same. That
 # means there is no reason to duplicate the process here. Is there any nice way to eliminate the duplication here that
@@ -504,3 +517,30 @@ COPY --from=release-build-stage /opt/reprojection /opt/reprojection
 COPY building/scripts/entrypoint.sh /buildroot/entrypoint.sh
 
 ENTRYPOINT ["/buildroot/entrypoint.sh"]
+
+
+FROM ros1-app-stage AS ros1-integration-test-stage
+
+COPY --from=test-data-stage /data/ros1 /data
+
+ARG INTEGRATION_TEST=building/scripts/integration_test.sh
+RUN --mount=type=bind,source=${INTEGRATION_TEST},target=/temporary/${INTEGRATION_TEST} \
+    /temporary/${INTEGRATION_TEST}
+
+
+FROM ros2-app-stage AS ros2-integration-test-stage
+
+COPY --from=test-data-stage /data/ros2 /data
+
+ARG INTEGRATION_TEST=building/scripts/integration_test.sh
+RUN --mount=type=bind,source=${INTEGRATION_TEST},target=/temporary/${INTEGRATION_TEST} \
+    /temporary/${INTEGRATION_TEST}
+
+
+FROM video-file-app-stage AS video-file-integration-test-stage
+
+COPY --from=test-data-stage /data/video_file /data
+
+ARG INTEGRATION_TEST=building/scripts/integration_test.sh
+RUN --mount=type=bind,source=${INTEGRATION_TEST},target=/temporary/${INTEGRATION_TEST} \
+    /temporary/${INTEGRATION_TEST}

@@ -291,6 +291,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          lfs: true
           submodules: true
       - name: Build application image
         uses: ./.github/actions/docker-build
@@ -303,36 +304,19 @@ jobs:
           load: true
           tag: reprojection:${{ matrix.application }}-app
           target: ${{ matrix.application }}-app-stage
+      - name: Run integration test
+        uses: docker/build-push-action@v6
+        with:
+          build-args: BASE_IMAGE=${{ matrix.base }}
+          cache-from: type=gha,scope=test-data
+          context: .
+          file: building/Dockerfile
+          target: ${{ matrix.application }}-integration-test-stage
       - name: Download data
         uses: actions/download-artifact@v7
         with:
           name: test-data-${{ matrix.application }}
           path: ${{ runner.temp }}/data
-      - name: Prepare configuration file
-        run: |
-          config="${RUNNER_TEMP}/data/calibration_config.toml"
-          cp code/test_data/calibration_config.toml "${config}"
-
-          # NOTE(Jack): The video file application only support the monocular workflow so we need to remove the second
-          # camera and imu from the config!
-          if [[ "${{ matrix.application }}" == "video-file" ]]; then
-            python3 -m pip install tomli-w
-            python3 building/scripts/extract_monocular_config.py \
-              "${config}" \
-              "${config}"
-          fi
-      # NOTE(Jack): The integration test gets its own copy of the data because it writes to the calibration database and
-      # the entrypoint smoke test must start with an unused one.
-      - name: Run integration test
-        run: |
-          cp --recursive "${RUNNER_TEMP}/data" "${RUNNER_TEMP}/data-integration-test"
-
-          docker run --rm \
-            --entrypoint /temporary/integration_test.sh \
-            --env DATA=/data/${{ matrix.data }} \
-            --volume "${RUNNER_TEMP}/data-integration-test:/data" \
-            --volume "${PWD}/building/scripts/integration_test.sh:/temporary/integration_test.sh:ro" \
-            reprojection:${{ matrix.application }}-app
       - name: Run entrypoint smoke test
         run: |
           docker run --rm \
