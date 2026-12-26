@@ -111,7 +111,6 @@ ENV CMAKE_CXX_COMPILER_LAUNCHER=ccache
 
 # Only needed when compiling in a running container as non-root (ex. CLion), see the "Developers" section of the README.
 RUN mkdir --mode=777 /ccache
-RUN mkdir --mode=777 /ccache
 
 
 FROM configuration-stage AS code-checks-stage
