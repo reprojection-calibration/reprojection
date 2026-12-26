@@ -11,7 +11,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-# Read-only access for all jobs. A job that needs more has to set its own permissions (ex. deploy-docs-webpage).
 permissions:
   contents: read
 
@@ -22,8 +21,6 @@ env:
   UBUNTU_24_BASE: &ubuntu_24_base ubuntu:24.04@sha256:186072bba1b2f436cbb91ef2567abca677337cfc786c86e107d25b7072feef0c
 
 jobs:
-  # -- shared by everything below -- #
-
   code-checks:
     runs-on: ubuntu-latest
     steps:
@@ -46,8 +43,6 @@ jobs:
           cache_scope: code-checks-python
           target: code-checks-python-stage
 
-  # The dependencies that all C++ and python builds start from. Building them here once means that the debug and release
-  # builds share them, and that they are always cached, even if one of the later builds or tests fails.
   base-image:
     name: base-image (ubuntu ${{ matrix.ubuntu }})
     runs-on: ubuntu-latest
@@ -113,8 +108,6 @@ jobs:
         with:
           name: test-data-video-file
           path: ${{ runner.temp }}/data/video_file
-
-  # -- debug: tests, coverage and docs -- #
 
   debug-build:
     needs: [ base-image, code-checks ]
@@ -220,8 +213,6 @@ jobs:
           external_cache_scope: base-image-24.04
           target: no-gui-build-stage
 
-  # -- python -- #
-
   python-tooling:
     needs: base-image
     runs-on: ubuntu-latest
@@ -267,10 +258,6 @@ jobs:
             done
           '
 
-  # -- release: the applications -- #
-  # These do not wait for the code checks or the debug build. If those fail the pipeline still fails.
-
-  # The library as it is used by the applications. The ROS1 application needs ubuntu 20.04, the others share 24.04.
   release-build:
     name: release-build (ubuntu ${{ matrix.ubuntu }})
     needs: base-image
@@ -295,7 +282,6 @@ jobs:
           - ubuntu: "24.04"
             base: *ubuntu_24_base
 
-  # Every application image is built once and then both tests run on that image.
   applications:
     name: ${{ matrix.application }}-app
     needs: [ python-tooling, release-build, test-data ]
