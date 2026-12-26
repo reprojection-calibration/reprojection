@@ -323,10 +323,6 @@ ENV PATH="${BINDING_BUILD_VENV}/bin:${PATH}"
 ENV PYBIND11_DIR=/buildroot/.venv-binding-build/lib/python3.12/site-packages/pybind11/share/cmake/pybind11
 
 
-# NOTE(Jack): In the CI pipeline and for local development we often need debugging and code coverage, therefore we do
-# Debug builds. However for applications we want them to be as fast as possible so we need a Release type build. All
-# applications use this stage, therefore we only need to build it once per ubuntu version. The ROS applications do not
-# need the installed video-file application (REPROJECTION_INSTALL_EXAMPLES=ON) but it is only one small executable.
 FROM base-stage AS release-build-stage
 
 RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_INSTALL_UTILS} \

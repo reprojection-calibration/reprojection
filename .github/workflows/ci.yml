@@ -25,8 +25,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: true
       - uses: ./.github/actions/docker-build
         with:
           build-args: BASE_IMAGE=${{ env.UBUNTU_24_BASE }}
@@ -37,8 +35,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: true
       - uses: ./.github/actions/docker-build
         with:
           cache_scope: code-checks-python
@@ -332,17 +328,11 @@ jobs:
           cp --recursive "${RUNNER_TEMP}/data" "${RUNNER_TEMP}/data-integration-test"
 
           docker run --rm \
-            --entrypoint /bin/bash \
+            --entrypoint /temporary/integration_test.sh \
             --env DATA=/data/${{ matrix.data }} \
             --volume "${RUNNER_TEMP}/data-integration-test:/data" \
             --volume "${PWD}/building/scripts/integration_test.sh:/temporary/integration_test.sh:ro" \
-            reprojection:${{ matrix.application }}-app \
-            -c '
-              for ros_setup in /opt/ros/*/setup.bash; do
-                if [[ -f "${ros_setup}" ]]; then source "${ros_setup}"; fi
-              done
-              /temporary/integration_test.sh
-            '
+            reprojection:${{ matrix.application }}-app
       - name: Run entrypoint smoke test
         run: |
           docker run --rm \

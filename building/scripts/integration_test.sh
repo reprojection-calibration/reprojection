@@ -3,6 +3,21 @@
 # NOTE(Jack): We do not enable debug output with -x because it makes the terminal test output impossible to interpret.
 set -eou pipefail
 
+case "${APP_FLAVOR}" in
+  ros1)
+    set +u
+    # shellcheck disable=SC1091
+    source /opt/ros/noetic/setup.bash
+    set -u
+    ;;
+  ros2)
+    set +u
+    # shellcheck disable=SC1091
+    source /opt/ros/jazzy/setup.bash
+    set -u
+    ;;
+esac
+
 test_command() {
     local cmd="${1}"
     local expected_exit_code="${2}"

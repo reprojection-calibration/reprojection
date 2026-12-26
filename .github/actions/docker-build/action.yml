@@ -34,12 +34,9 @@ runs:
       uses: actions/cache@v5
       with:
         path: ccache
-        # NOTE(Jack): Caches are immutable which forces us to write a new one each time. This logic to construct the `key`
-        # and `restore-key` are how we ensure if an existing matching cache exists we read that (`restore-key`) and the `key`
-        # itself is the value assigned to the new cache which will be saved, which is basically and edited version of
-        # cache that we restored (assuming it already existed and was a cache hit). The downside of the immutable cache
-        # is that the caches can build up in the GHA cache and take up space. Should not be a real problem.
-        # For the official docs on the topic see:
+        # NOTE(Jack): Caches are immutable, so every commit has to save a new one under its own `key`. `restore-keys`
+        # loads the most recent existing one as the starting point. The downside is that the caches build up and take
+        # up space, but this should not be a real problem. For the official docs see:
         #   https://github.com/actions/cache/blob/main/tips-and-workarounds.md#update-a-cache
         key: ccache-${{ inputs.cache_scope }}-${{ github.sha }}
         restore-keys: ccache-${{ inputs.cache_scope }}-
