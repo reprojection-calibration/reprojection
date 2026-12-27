@@ -3,6 +3,26 @@
 # NOTE(Jack): We do not enable debug output with -x because it makes the terminal test output impossible to interpret.
 set -eou pipefail
 
+case "${APP_FLAVOR}" in
+  ros1)
+    DATA=/data/dataset-calib-imu4_512_16.bag
+    set +u
+    # shellcheck disable=SC1091
+    source /opt/ros/noetic/setup.bash
+    set -u
+    ;;
+  ros2)
+    DATA=/data/dataset-calib-imu4_512_16/
+    set +u
+    # shellcheck disable=SC1091
+    source /opt/ros/jazzy/setup.bash
+    set -u
+    ;;
+  video-file)
+    DATA=/data/dataset-calib-imu4_512_16.mp4
+    ;;
+esac
+
 test_command() {
     local cmd="${1}"
     local expected_exit_code="${2}"

@@ -1,14 +1,14 @@
 name: "Docker Build Composite Action"
 description: "Docker build with cache and optional build arguments."
 
-# TODO(Jack): Allow the user to to use multiple external cache scopes (if it becomes needed).
-
 inputs:
   build-args:
     required: false
   cache_scope:
     required: false
-  context:
+  ccache:
+    description: "Keep the compiler cache between runs. Requires a cache_scope."
+    default: false
     required: false
   external_cache_scope:
     required: false
@@ -29,6 +29,22 @@ runs:
   using: "composite"
   steps:
     - uses: docker/setup-buildx-action@v3
+    - name: Restore and save ccache
+      if: inputs.ccache == 'true'
+      uses: actions/cache@v5
+      with:
+        path: ccache
+        # NOTE(Jack): Caches are immutable, so every commit has to save a new one under its own `key`. `restore-keys`
+        # loads the most recent existing one as the starting point. The downside is that the caches build up and take
+        # up space, but this should not be a real problem. For the official docs see:
+        #   https://github.com/actions/cache/blob/main/tips-and-workarounds.md#update-a-cache
+        key: ccache-${{ inputs.cache_scope }}-${{ github.sha }}
+        restore-keys: ccache-${{ inputs.cache_scope }}-
+    - name: Copy ccache in and out of docker
+      if: inputs.ccache == 'true'
+      uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
+      with:
+        cache-map: '{"ccache": "/ccache"}'
     - uses: docker/build-push-action@v6
       with:
         build-args: ${{ inputs.build-args }}
@@ -37,7 +53,7 @@ runs:
           ${{ inputs.external_cache_scope && format('type=gha,scope={0}', inputs.external_cache_scope) || '' }}
           ${{ inputs.external_cache_scope_1 && format('type=gha,scope={0}', inputs.external_cache_scope_1) || '' }}
         cache-to: ${{ inputs.cache_scope && format('type=gha,mode=max,scope={0}', inputs.cache_scope) || '' }}
-        context: ${{ inputs.context }}
+        context: .
         file: ${{ inputs.file }}
         load: ${{ inputs.load }}
         tags: ${{ inputs.tag && format('{0}', inputs.tag) || '' }}

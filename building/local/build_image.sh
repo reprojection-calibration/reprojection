@@ -2,11 +2,16 @@
 
 set -eou pipefail
 
+memory=8 # GB
 no_cache=()
 stage=development
 
 for i in "$@"; do
   case "${i}" in
+    --memory)
+      memory="${2}"
+      shift 2
+      ;;
     --no-cache)
       no_cache=("--no-cache")
       shift
@@ -37,11 +42,25 @@ if [[ "$stage" == ros1-* ]]; then
     base_image=ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214
 fi
 
+# NOTE(Jack): The default docker builder has no memory limit for the whole build, therefore we use our own.
+# https://docs.docker.com/build/builders/drivers/docker-container/
+builder=reprojection
+if ! docker buildx inspect "${builder}" &> /dev/null; then
+    docker buildx create --driver docker-container --name "${builder}"
+fi
+docker buildx inspect --bootstrap "${builder}" > /dev/null
+docker update \
+    --memory "${memory}g" \
+    --memory-swap "${memory}g" \
+    "buildx_buildkit_${builder}0" > /dev/null
+
 echo "Building image with tag '$tag' targeting stage '$stage'..."
-DOCKER_BUILDKIT=1 docker build \
+docker buildx build \
     "${no_cache[@]}" \
     --build-arg BASE_IMAGE="${base_image}" \
+    --builder "${builder}" \
     --file "${script_folder}"/../Dockerfile \
+    --load \
     --tag "${tag}" \
     --target "${stage}"-stage \
     --progress=plain \
