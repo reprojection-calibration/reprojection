@@ -1,0 +1,7 @@
+#pragma once
+
+namespace reprojection::application {
+
+constexpr char const* const version{"@PROJECT_VERSION@"};
+
+}  // namespace reprojection::application
