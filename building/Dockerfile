@@ -300,9 +300,7 @@ RUN --mount=type=bind,source=code/library/,target=/temporary/code/library \
 
 FROM nginx:1.29.2 AS docs-report-stage
 
-# WARN(Jack): Hardcoding the doc version here seems hacky. If we just use this for local development it can work but I
-# would rather have something like a version env var.
-COPY --from=docs-stage  /buildroot/build-docs/docs/0.0.0  /usr/share/nginx/html
+COPY --from=docs-stage  /buildroot/build-docs/docs/html  /usr/share/nginx/html
 
 
 FROM base-stage AS development-stage

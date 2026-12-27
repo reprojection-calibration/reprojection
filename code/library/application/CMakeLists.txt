@@ -1,10 +1,20 @@
 set(LIBRARY_NAME "application")
 
+configure_file(
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/version.hpp.in
+        ${CMAKE_CURRENT_BINARY_DIR}/generated/version.hpp
+        @ONLY
+)
+
 set(SRC_FILES
         src/calibration.cpp
         src/cli_utils.cpp
         src/io.cpp
         src/reprojection_calibration.cpp
+        src/version.cpp
+)
+set(INCLUDE_DIRECTORIES
+        ${CMAKE_CURRENT_BINARY_DIR} # Generated version header file is found here
 )
 
 set(PRIVATE_LINK_LIBRARIES
@@ -33,6 +43,7 @@ set(TESTS
         src/io.test.cpp
         test/cli_utils.test.cpp
         test/reprojection_calibration.test.cpp
+        test/version.test.cpp
 )
 AddTests()
 

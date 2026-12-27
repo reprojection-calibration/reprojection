@@ -1,12 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
 
-if (NOT DEFINED REPROJECTION_VERSION)
-    set(REPROJECTION_VERSION "0.0.0")
-endif ()
-
+# NOTE(Jack): This is the one version of the entire repository. The applications and python packages are intentionally
+# not versioned separately. When a change of this version is merged to main, CI creates the matching git tag and
+# release. See the "Releasing" section of the README.
 project(
         reprojection
-        VERSION "${REPROJECTION_VERSION}"
+        VERSION 4.0.0
         LANGUAGES C CXX
 )
 
@@ -57,7 +56,9 @@ if (BUILD_DOCS)
     set(DOXYGEN_ALWAYS_DETAILED_SEC YES) # Required to display the inline code when their is only a brief descriptor.
     set(DOXYGEN_HIDE_UNDOC_MEMBERS YES)
     set(DOXYGEN_HIDE_UNDOC_CLASSES YES)
-    set(DOXYGEN_HTML_OUTPUT "${PROJECT_VERSION}")
+    # NOTE(Jack): The version is not part of the output path, so that whoever copies the docs does not need to know it.
+    # It is displayed on the pages themselves because doxygen_add_docs() sets PROJECT_NUMBER to PROJECT_VERSION.
+    set(DOXYGEN_HTML_OUTPUT "html")
     set(DOXYGEN_OUTPUT_DIRECTORY "docs")
     set(DOXYGEN_WARN_IF_UNDOCUMENTED "NO")
 
@@ -106,7 +107,14 @@ install(EXPORT reprojectionTargets
         NAMESPACE reprojection::
         DESTINATION lib/cmake/reprojection
 )
+
+include(CMakePackageConfigHelpers)
+write_basic_package_version_file(
+        ${CMAKE_CURRENT_BINARY_DIR}/reprojectionConfigVersion.cmake
+        COMPATIBILITY SameMajorVersion
+)
 install(FILES
+        ${CMAKE_CURRENT_BINARY_DIR}/reprojectionConfigVersion.cmake
         ${CMAKE_CURRENT_SOURCE_DIR}/cmake/reprojectionConfig.cmake
         DESTINATION lib/cmake/reprojection
 )
