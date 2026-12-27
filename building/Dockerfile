@@ -407,6 +407,14 @@ RUN --mount=type=bind,source=${REMOVE_IMU_TABLE_DATA},target=/temporary/${REMOVE
       /data/ros2/dataset-calib-imu4_512_16.calib.db3
 
 
+# NOTE(Jack): This is a tool more than a real stage and is not meant to be built by itself. The CI uses it to copy the
+# test data of one application from docker to the host, so that we do not have to upload it as an artifact.
+FROM scratch AS test-data-export-stage
+
+ARG TEST_DATA_FOLDER
+COPY --from=test-data-stage /data/${TEST_DATA_FOLDER} /
+
+
 FROM base-stage AS ros1-base-stage
 
 ENV ROS_HOME=/tmp/.ros
