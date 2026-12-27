@@ -49,7 +49,12 @@ if ! docker buildx inspect "${builder}" &> /dev/null; then
     docker buildx create --driver docker-container --name "${builder}"
 fi
 docker buildx inspect --bootstrap "${builder}" > /dev/null
+
+# One core per 2 GB, otherwise the parallel compile jobs need more memory than the limit and get killed.
+cores=$((memory / 2))
+cores=$((cores < 1 ? 1 : cores > $(nproc) ? $(nproc) : cores))
 docker update \
+    --cpuset-cpus "0-$((cores - 1))" \
     --memory "${memory}g" \
     --memory-swap "${memory}g" \
     "buildx_buildkit_${builder}0" > /dev/null

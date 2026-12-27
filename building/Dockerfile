@@ -337,17 +337,16 @@ RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_
 
 
 # NOTE(Jack): We isolate the data download here so that under no circumstance is it possible to bust the cash and force
-# a redownload, unless of course you change the download script itself.
-FROM ubuntu:24.04@sha256:186072bba1b2f436cbb91ef2567abca677337cfc786c86e107d25b7072feef0c AS test-data-download-stage
+# a redownload, unless of course you change the download script itself. This is also why the base image is
+# hardcoded here.
+FROM python:3.12-slim@sha256:3d5ed973e45820f5ba5e46bd065bd88b3a504ff0724d85980dcd05eab361fcf4 AS test-data-download-stage
 
 ARG DOWNLOAD_TEST_DATA=building/install_scripts/download_test_data.sh
 RUN --mount=type=bind,source=${DOWNLOAD_TEST_DATA},target=/temporary/${DOWNLOAD_TEST_DATA} \
     /temporary/${DOWNLOAD_TEST_DATA}
 
 
-FROM ${PYTHON_3_12_SLIM} AS test-data-stage
-
-COPY --from=test-data-download-stage /data/dataset-calib-imu4_512_16.bag /data/dataset-calib-imu4_512_16.bag
+FROM test-data-download-stage AS test-data-stage
 
 ARG CONVERT_TEST_DATA=building/scripts/convert_test_data.sh
 ARG ROS1_BAG_TOPIC_TO_MP4=building/scripts/tum_image_topic_to_mp4.py
@@ -406,6 +405,14 @@ RUN --mount=type=bind,source=${REMOVE_IMU_TABLE_DATA},target=/temporary/${REMOVE
       /data/ros1/dataset-calib-imu4_512_16.calib.db3; \
     python3 /temporary/${REMOVE_IMU_TABLE_DATA}  \
       /data/ros2/dataset-calib-imu4_512_16.calib.db3
+
+
+# NOTE(Jack): This is a tool more than a real stage and is not meant to be built by itself. The CI uses it to copy the
+# test data of one application from docker to the host, so that we do not have to upload it as an artifact.
+FROM scratch AS test-data-export-stage
+
+ARG TEST_DATA_FOLDER
+COPY --from=test-data-stage /data/${TEST_DATA_FOLDER} /
 
 
 FROM base-stage AS ros1-base-stage
