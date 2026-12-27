@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.20)
 # release. See the "Releasing" section of the README.
 project(
         reprojection
-        VERSION 4.0.0
+        VERSION 4.1.0
         LANGUAGES C CXX
 )
 
