@@ -29,9 +29,10 @@ set(REPROJECTION_INSTALL_TARGET OFF)
 AddLibrary()
 
 # NOTE(Jack): We cannot put generated code on the host filesystem because or docker philosophy says that we never put an
-# artefact on host unless they ask for it (ex. a calibration database). Therefore the generated code here and for the
-# generated sql code in the database package, gets placed in the build folder. Therefore we need to add special include
-# instructions for just those two packages so the libraries are able to find the includes.
+# artefact on host unless they ask for it (ex. a calibration database). Therefore the generated code here, the generated
+# sql code in the database package and the generated version in the application package get placed in the build folder.
+# Therefore we need to add special include instructions for just those three packages so the libraries are able to find
+# the includes.
 target_include_directories(${LIBRARY_NAME} PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
 )

@@ -56,8 +56,6 @@ if (BUILD_DOCS)
     set(DOXYGEN_ALWAYS_DETAILED_SEC YES) # Required to display the inline code when their is only a brief descriptor.
     set(DOXYGEN_HIDE_UNDOC_MEMBERS YES)
     set(DOXYGEN_HIDE_UNDOC_CLASSES YES)
-    # NOTE(Jack): The version is not part of the output path, so that whoever copies the docs does not need to know it.
-    # It is displayed on the pages themselves because doxygen_add_docs() sets PROJECT_NUMBER to PROJECT_VERSION.
     set(DOXYGEN_HTML_OUTPUT "html")
     set(DOXYGEN_OUTPUT_DIRECTORY "docs")
     set(DOXYGEN_WARN_IF_UNDOCUMENTED "NO")
