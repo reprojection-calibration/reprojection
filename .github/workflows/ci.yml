@@ -155,9 +155,9 @@ jobs:
           name: docs-webpage
           path: ${{ runner.temp }}/website
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/website
       - name: Deploy to GitHub Pages
@@ -271,7 +271,7 @@ jobs:
           tag: reprojection:${{ matrix.application }}-app
           target: ${{ matrix.application }}-app-stage
       - name: Run integration test
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           build-args: BASE_IMAGE=${{ matrix.base }}
           cache-from: type=gha,scope=test-data
@@ -279,7 +279,7 @@ jobs:
           file: building/Dockerfile
           target: ${{ matrix.application }}-integration-test-stage
       - name: Export test data
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           build-args: TEST_DATA_FOLDER=${{ matrix.data_folder }}
           cache-from: type=gha,scope=test-data
