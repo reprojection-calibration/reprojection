@@ -158,7 +158,7 @@ jobs:
           
           container_id="$(docker create reprojection:docs-stage)"
           docker cp \
-            "${container_id}:/buildroot/build-docs/docs/0.0.0/." \
+            "${container_id}:/buildroot/build-docs/docs/html/." \
             "${RUNNER_TEMP}/docs/"
           docker rm "${container_id}"
 
@@ -374,3 +374,40 @@ jobs:
             base: *ubuntu_24_base
             data: dataset-calib-imu4_512_16.mp4
             ubuntu: "24.04"
+
+  # Creates the git tag and GitHub release when the version in code/library/CMakeLists.txt does not have a tag yet. If
+  # the version did not change there is nothing to do.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs:
+      - applications
+      - build-docs-webpage
+      - code-checks
+      - code-checks-python
+      - code-coverage-assertion
+      - dashboard-smoke-test
+      - no-gui-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create release if the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eoux pipefail
+
+          version="$(sed -nE 's/^ +VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' code/library/CMakeLists.txt)"
+          [[ -n "${version}" ]] || {
+            echo "No version found in code/library/CMakeLists.txt."
+            exit 1
+          }
+
+          tag="$(git ls-remote --tags origin "refs/tags/${version}")"
+          if [[ -n "${tag}" ]]; then
+            echo "Version ${version} is already released."
+            exit 0
+          fi
+
+          gh release create "${version}" --target "${GITHUB_SHA}" --title "${version}" --generate-notes

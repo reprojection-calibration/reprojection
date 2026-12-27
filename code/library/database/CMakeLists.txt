@@ -107,7 +107,7 @@ set(SRC_FILES
         ${proto_headers}
 )
 set(INCLUDE_DIRECTORIES
-        ${CMAKE_BINARY_DIR}/database # Generated sql header files are found here
+        ${CMAKE_CURRENT_BINARY_DIR} # Generated sql header files are found here
         ${OpenCV_INCLUDE_DIRS}
 )
 set(PRIVATE_LINK_LIBRARIES

@@ -130,3 +130,12 @@ Otherwise the compiler cache is lost every time the container is removed. In CLi
 of the toolchain:
 
     -v reprojection-ccache:/ccache
+
+### Releasing
+
+The entire repository has one version, which is set in the `project()` call in
+[code/library/CMakeLists.txt](code/library/CMakeLists.txt). The applications and Python packages are not versioned
+separately.
+
+To make a release, change that version and merge it to `main`. Once CI passes, it creates the matching git tag and GitHub
+release. If the version did not change, no release is created.
