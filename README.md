@@ -35,6 +35,8 @@ An example command to build the video file application is:
 
     ./building/local/build_image.sh --stage video-file-app
 
+Pass `--memory` to change the RAM allowance, for example `--memory 16` (unit is GB).
+
 The application automatically outputs a PDF report and toml file containing the calibration, but if you want a more
 in-depth look into the calibration process you will also want to build the dashboard.
 
@@ -73,7 +75,8 @@ Then open the link shown in the terminal.
 ## Configuration
 
 Please use [calibration_config.toml](code/test_data/calibration_config.toml) as the example to build your configuration
-file from. This file is used in all integration and smoke testing which mean it stays up to date. Please adapt this to your data.
+file from. This file is used in all integration and smoke testing which mean it stays up to date. Please adapt this to
+your data.
 
 Remove unused sensors from the calibration file. Unused or invalid configuration keys are not permitted.
 
@@ -82,14 +85,17 @@ Remove unused sensors from the calibration file. Unused or invalid configuration
 
 ### Configuration Documentation
 
-Please see the online [config docs](https://reprojection-calibration.github.io/reprojection/structreprojection_1_1config_1_1Config.html)
+Please see the
+online [config docs](https://reprojection-calibration.github.io/reprojection/structreprojection_1_1config_1_1Config.html)
 for an exhaustive list of all parameters and their meaning. The `Config Status` and `Config Note` fields will help you
 translate the configuration structure into the TOML config file.
 
 The following items are particularly relevant:
 
-* Supported [camera models](https://reprojection-calibration.github.io/reprojection/enums_8hpp.html#ac17721a449f03b50c739a2bc8e1766cf)
-* Supported [target types](https://reprojection-calibration.github.io/feature-extraction/types_8hpp.html#a0c57be14e398df94c0b27953408a293f)
+*
+Supported [camera models](https://reprojection-calibration.github.io/reprojection/enums_8hpp.html#ac17721a449f03b50c739a2bc8e1766cf)
+*
+Supported [target types](https://reprojection-calibration.github.io/feature-extraction/types_8hpp.html#a0c57be14e398df94c0b27953408a293f)
 
 ## Aprilgrid3
 
