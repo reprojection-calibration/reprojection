@@ -35,7 +35,8 @@ An example command to build the video file application is:
 
     ./building/local/build_image.sh --stage video-file-app
 
-Pass `--memory` to change the RAM allowance, for example `--memory 16` (unit is GB).
+Pass `--memory` to change the RAM allowance, for example `--memory 16` (unit is GB). The build uses one CPU core per
+2 GB, so more memory also makes it faster.
 
 The application automatically outputs a PDF report and toml file containing the calibration, but if you want a more
 in-depth look into the calibration process you will also want to build the dashboard.
