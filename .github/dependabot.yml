@@ -8,6 +8,8 @@ updates:
       - /.github/actions/docker-build
     schedule:
       interval: monthly
+    commit-message:
+      prefix: "TASK(Dependabot)"
     groups:
       github-actions:
         patterns: [ "*" ]
