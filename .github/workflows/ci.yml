@@ -155,9 +155,9 @@ jobs:
           name: docs-webpage
           path: ${{ runner.temp }}/website
       - name: Setup Pages
-        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/website
       - name: Deploy to GitHub Pages
@@ -271,7 +271,7 @@ jobs:
           tag: reprojection:${{ matrix.application }}-app
           target: ${{ matrix.application }}-app-stage
       - name: Run integration test
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           build-args: BASE_IMAGE=${{ matrix.base }}
           cache-from: type=gha,scope=test-data
@@ -279,7 +279,7 @@ jobs:
           file: building/Dockerfile
           target: ${{ matrix.application }}-integration-test-stage
       - name: Export test data
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           build-args: TEST_DATA_FOLDER=${{ matrix.data_folder }}
           cache-from: type=gha,scope=test-data
