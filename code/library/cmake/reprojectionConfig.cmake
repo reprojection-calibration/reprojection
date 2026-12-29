@@ -8,7 +8,7 @@ include(CMakeFindDependencyMacro)
 find_dependency(Ceres REQUIRED)
 find_dependency(Eigen3 REQUIRED)
 find_dependency(SQLite3 REQUIRED)
-find_dependency(feature_extraction REQUIRED)
+find_dependency(feature_extraction 1.2.0 REQUIRED)
 find_dependency(nlohmann_json REQUIRED)
 find_dependency(spdlog REQUIRED)
 
