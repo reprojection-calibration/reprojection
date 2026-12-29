@@ -53,7 +53,7 @@ cmake_install \
 name="feature-extraction"
 clone_repo \
     https://github.com/reprojection-calibration/${name}.git \
-    1.0.2 \
+    1.2.0 \
     "${buildroot}/${name}"
 cmake_build \
     "${buildroot}/${name}/code"
