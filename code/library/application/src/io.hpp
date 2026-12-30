@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <string>
 
 #include <toml++/toml.hpp>
 
@@ -20,6 +21,9 @@ struct PathConfig {
 std::optional<PathConfig> ParseCommandLineInput(int const argc, char const* const argv[]);
 
 std::optional<toml::table> LoadConfig(fs::path const& cfg_path);
+
+// All output files are named after the data (ex. data.bag -> data.calib.db3 and data.calib.toml).
+fs::path OutputPath(fs::path const& workspace_dir, fs::path const& data_path, std::string const& extension);
 
 std::optional<SqlitePtr> Open(fs::path const& workspace_dir, fs::path const& data_path);
 

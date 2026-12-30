@@ -39,11 +39,7 @@ std::optional<AppArgs> ParseArgs(int const argc, char const* const argv[]) {
         return std::nullopt;  // LCOV_EXCL_LINE
     }
 
-    // The calibration is written next to the database (ex. data.calib.db3 -> data.calib.toml).
-    fs::path toml_path{sqlite3_db_filename(db->get(), "main")};
-    toml_path.replace_extension(".toml");
-
-    return AppArgs{paths->data_path, *config, *db, toml_path};
+    return AppArgs{paths->data_path, *config, *db, OutputPath(paths->workspace_dir, paths->data_path, ".calib.toml")};
 }
 
 // TODO(Jack): To be honest I do not like having this function because now we parse the entire config twice. Once on the

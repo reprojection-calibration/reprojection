@@ -9,6 +9,7 @@
 #include "testing_utilities/temporary_file.hpp"
 
 using namespace reprojection;
+namespace fs = std::filesystem;
 using TemporaryFile = testing_utilities::TemporaryFile;
 
 TEST(ApplicationIO, TestParseCommandLineInput) {
@@ -54,6 +55,17 @@ TEST(ApplicationIO, TestHappyPath) {
 TEST(ApplicationIO, TestBadLoad) {
     auto const result{application::LoadConfig("nonexistent.toml")};
     EXPECT_FALSE(result.has_value());
+}
+
+TEST(ApplicationIO, TestOutputPath) {
+    // A file (ex. ROS1 bag)
+    TemporaryFile const bag_file{".bag", "imaginary_content_so_the_file_gets_created"};
+    EXPECT_EQ(application::OutputPath("/workspace", bag_file.Path(), ".calib.toml"),
+              fs::path{"/workspace"} / (bag_file.Path().stem().string() + ".calib.toml"));
+
+    // A folder (ex. ROS2 bag)
+    EXPECT_EQ(application::OutputPath("/workspace", "/data/recording/", ".calib.db3"),
+              "/workspace/recording.calib.db3");
 }
 
 TEST(ApplicationIO, TestOpen) {

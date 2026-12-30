@@ -57,6 +57,14 @@ std::optional<toml::table> LoadConfig(fs::path const& cfg_path) {
     }
 }
 
+fs::path OutputPath(fs::path const& workspace_dir, fs::path const& data_path, std::string const& extension) {
+    // Handle the case that the input data is a file (ex. ROS1 bag) or a folder (ex. ROS2 bag).
+    std::string const data_name{fs::is_regular_file(data_path) ? data_path.stem().string()
+                                                               : data_path.parent_path().filename().string()};
+
+    return workspace_dir / (data_name + extension);
+}
+
 std::optional<SqlitePtr> Open(fs::path const& workspace_dir, fs::path const& data_path) {
     if (std::error_code code; not fs::is_directory(workspace_dir, code)) {
         log->error(logging::ToOneLineJson({{"workspace_dir", workspace_dir.string()},
@@ -76,12 +84,8 @@ std::optional<SqlitePtr> Open(fs::path const& workspace_dir, fs::path const& dat
         return std::nullopt;
     }
 
-    // Handle the case that the input data is a file (ex. ROS1 bag) or a folder (ex. ROS2 bag).
-    std::string const data_name{fs::is_regular_file(data_path) ? data_path.stem().string()
-                                                               : data_path.parent_path().filename().string()};
-
     // If the database already exists then open it, if it does not exist then create and open it.
-    fs::path const db_path{workspace_dir / (data_name + ".calib.db3")};
+    fs::path const db_path{OutputPath(workspace_dir, data_path, ".calib.db3")};
     bool const db_exists{fs::exists(db_path)};
     log->info(logging::ToOneLineJson({{"db_path", db_path.string()}, {"exists", db_exists}}));
 
