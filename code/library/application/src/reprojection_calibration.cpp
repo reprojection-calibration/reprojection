@@ -1,6 +1,7 @@
 #include "application/reprojection_calibration.hpp"
 
 #include <format>
+#include <iostream>
 #include <ranges>
 
 #include "config/config_parse.hpp"
@@ -58,6 +59,8 @@ void Calibrate(AppArgs const& args, ImageInputs const& image_inputs, std::option
     steps::CalibrationContext const context{steps::InitializeCalibration(args.config, args.db)};
 
     SaveToml(RunCalibration(context, image_inputs, imu_input, args.db), args.toml_path);
+
+    std::cout << "The future is calibrated!\n";
 }
 
 // TODO(Jack): This is copy and pasted directly from `steps/src/utilities.hpp`. We should either put the method in a

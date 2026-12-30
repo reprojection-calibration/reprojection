@@ -109,11 +109,7 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
     }
     // LCOV_EXCL_STOP
 
-    toml::table const calibration{CalibrationToml(context, cam_stages, extrinsics, db)};
-
-    std::cout << "The future is calibrated!\n";
-
-    return calibration;
+    return CalibrationToml(context, cam_stages, extrinsics, db);
 }
 
 std::vector<CamStageIds> CamStages(steps::CalibrationContext const& context, StepId const& target_info_id,
