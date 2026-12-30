@@ -45,7 +45,6 @@ done
 
 app_args=(--config "${config}" --data "${data}" --workspace "${workspace}")
 
-# -- run the calibration -- #
 case "${APP_FLAVOR}" in
   ros1)
     set +u
@@ -69,9 +68,3 @@ case "${APP_FLAVOR}" in
     exit 1
     ;;
 esac
-
-# -- run the report generation -- #
-# shellcheck disable=SC1091
-source "${REPROJECTION_VENV}/bin/activate"
-
-python3 -m report.run --workspace "${workspace}"
