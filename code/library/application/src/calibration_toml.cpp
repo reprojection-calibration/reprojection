@@ -13,9 +13,11 @@ namespace {
 
 toml::table IntrinsicToml(Asset<config::Config::Camera> const& camera, CamStageIds const& cam_stage,
                           SqlitePtr const db) {
-    // NOTE(Jack): The calibration just finished, therefore the results have to be in the database.
     CameraInfo const camera_info{
         database::CameraInfoSelect(db.get(), cam_stage.camera_info_id, cam_stage.asset_id).value()};
+    // WARN(Jack): here we are hardcoding the use of the bundle adjustment step, this might not be the correct long term
+    // solution. Ideally we should take the value from the last full optimization point, either the stereo calibration,
+    // or the visual inertial calibration.
     Intrinsic const intrinsic{
         database::IntrinsicSelect(db.get(), cam_stage.bundle_adjustment_id, cam_stage.asset_id).value()};
 
@@ -28,7 +30,6 @@ toml::table IntrinsicToml(Asset<config::Config::Camera> const& camera, CamStageI
     return toml::table{{"sensor_id", camera.config.sensor_name},
                        {"camera_model", ToString(camera_info.camera_model)},
                        {"intrinsics", intrinsics},
-                       // [height, width]
                        {"resolution", toml::array{static_cast<int64_t>(camera_info.bounds.v_max),
                                                   static_cast<int64_t>(camera_info.bounds.u_max)}}};
 }
@@ -60,10 +61,9 @@ toml::table CalibrationToml(steps::CalibrationContext const& context, std::vecto
         sensor_names.emplace(context.assets.imu->id, context.assets.imu->config.sensor_name);
     }
 
-    // NOTE(Jack): All calibrations currently use the same workflow type, see steps::CreateCalibrationContext().
+    // ERROR(Jack): All calibrations currently use the same workflow type, see steps::CreateCalibrationContext().
     toml::table workflow{{"type", ToString(WorkflowType::Cam)}};
 
-    // NOTE(Jack): There is exactly one cam stage per camera and they are in the same order, see CamStages().
     for (size_t i{0}; i < std::size(cam_stages); ++i) {
         auto const& camera{context.assets.cameras[i]};
         sensor_names.emplace(camera.id, camera.config.sensor_name);

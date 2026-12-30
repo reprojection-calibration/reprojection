@@ -10,14 +10,13 @@
 
 namespace reprojection::application {
 
-// The step is stored along with the sensor pair so that we know which result in the database it was loaded from.
 struct ExtrinsicResult {
     StepId step_id;
     AssetId frame_a;
     AssetId frame_b;
 };
 
-// Collects the final intrinsics and extrinsics of a calibration into the toml table that we give to the user.
+// TODO(Jack): Finalize which intrinsics/extrinsics get exported depending on the workflow type.
 toml::table CalibrationToml(steps::CalibrationContext const& context, std::vector<CamStageIds> const& cam_stages,
                             std::vector<ExtrinsicResult> const& extrinsics, SqlitePtr db);
 
