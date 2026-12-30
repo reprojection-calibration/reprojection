@@ -1,9 +1,9 @@
 set(LIBRARY_NAME "database")
 
-# NOTE(Jack): Because we want one single source of truth for both the library and python tooling we store the sql files
-# under `code/resources/sql`, outside of the cmake package. Therefore just like for the proto files below we need to backspace two
-# directories "../../${sql}" to get to the actual file. If this is a bad design to hardcode reference paths outisde of
-# the package we will find out one day in the future!
+# NOTE(Jack): The library and the web app share the sql files, which is why they are in the schemas submodule and not in this
+# cmake package. Therefore just like for the proto files below we need to backspace directories "../../../${sql}" to get
+# to the actual file. If this is a bad design to hardcode reference paths outside of the package we will find out one day
+# in the future!
 # WARN(Jack): If you change something in an .sql file you NEED to reload the cmake project! Otherwise the change will
 # not be reflected in the generated header file.
 set(SQL_FILES

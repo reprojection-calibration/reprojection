@@ -49,7 +49,9 @@ int main(int argc, char* argv[]) {
 
     // Early execution and return for the camera only intrinsic only case.
     if (not sensors.imu_name.has_value()) {
-        application::Calibrate(app_args->config, image_inputs, std::nullopt, app_args->db);
+        toml::table const calibration{
+            application::Calibrate(app_args->config, image_inputs, std::nullopt, app_args->db)};
+        application::SaveToml(calibration, app_args->toml_path);
 
         return EXIT_SUCCESS;
     }
@@ -69,7 +71,9 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    application::Calibrate(app_args->config, image_inputs, ImuInput{imu_source, *imu_signature}, app_args->db);
+    toml::table const calibration{
+        application::Calibrate(app_args->config, image_inputs, ImuInput{imu_source, *imu_signature}, app_args->db)};
+    application::SaveToml(calibration, app_args->toml_path);
 
     return EXIT_SUCCESS;
 }

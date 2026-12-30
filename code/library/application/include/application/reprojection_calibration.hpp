@@ -17,6 +17,7 @@ struct AppArgs {
     fs::path data_path;
     toml::table config;
     SqlitePtr db;
+    fs::path toml_path;
 };
 
 struct Sensors {
@@ -28,8 +29,11 @@ std::optional<AppArgs> ParseArgs(int const argc, char const* const argv[]);
 
 Sensors ParseSensors(toml::table const& cfg_table);
 
-void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input,
-               SqlitePtr db);
+// Returns the calibrated intrinsics and extrinsics, use SaveToml() to write them to a file.
+toml::table Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs,
+                      std::optional<ImuInput> const& imu_input, SqlitePtr db);
+
+void SaveToml(toml::table const& table, fs::path const& path);
 
 struct SelectedTarget {
     std::int64_t asset_id;
@@ -61,6 +65,6 @@ struct SelectedCalibration {
 };
 
 // TODO(Jack): Add imu calibration.
-void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db);
+toml::table CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db);
 
 }  // namespace reprojection::application

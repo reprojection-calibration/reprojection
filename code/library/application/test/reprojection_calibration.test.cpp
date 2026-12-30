@@ -41,6 +41,18 @@ TEST(ApplicationReprojectionCalibration, TestParseArgs) {
 
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(result->data_path, "/tmp");  // Heuristic check of one of the values
+    EXPECT_EQ(result->toml_path.parent_path(), "/tmp");
+    EXPECT_TRUE(result->toml_path.string().ends_with(".calib.toml"));
+}
+
+TEST(ApplicationReprojectionCalibration, TestSaveToml) {
+    toml::table const table{{"workflow1", toml::table{{"type", "cam"}}}};
+
+    TemporaryFile const file{".toml"};
+    application::SaveToml(table, file.Path());
+    EXPECT_EQ(toml::parse_file(file.Path().string()), table);
+
+    EXPECT_THROW(application::SaveToml(table, "/nonexistent/calibration.toml"), std::runtime_error);
 }
 
 TEST(ApplicationReprojectionCalibration, TestParseSensors) {
@@ -88,8 +100,17 @@ TEST(ApplicationReprojectionCalibration, TestCalibrate) {
     // TODO(Jack): Add visual-inertial calibration!
     testing_utilities::TestDatabaseSetup(context.assets.cameras, camera_test_data, db);
     ImageInputs const image_inputs{testing_utilities::TestDatabaseImageInputs(context.assets.cameras)};
-    ASSERT_NO_THROW(application::Calibrate(cfg_table, image_inputs, std::nullopt, db));
-    EXPECT_NO_THROW(application::Calibrate(cfg_table, image_inputs, std::nullopt, db));
+    toml::table const result{application::Calibrate(cfg_table, image_inputs, std::nullopt, db)};
+    // Two cameras and the extrinsic between them, as there is no IMU data.
+    auto const workflow{result["workflow1"]};
+    EXPECT_TRUE(workflow["cam0"].is_table());
+    EXPECT_TRUE(workflow["cam1"].is_table());
+    EXPECT_EQ(workflow["extrinsic0"]["frame_a"], "/cam1/image_raw");
+    EXPECT_EQ(workflow["extrinsic0"]["frame_b"], "/cam0/image_raw");
+    EXPECT_FALSE(workflow["extrinsic1"]);
+
+    // The second time everything is loaded from the cache.
+    EXPECT_EQ(application::Calibrate(cfg_table, image_inputs, std::nullopt, db), result);
 }
 
 TEST(ApplicationReprojectionCalibration, TestCalibrateFromFeatures) {

@@ -1,5 +1,7 @@
 #include "application/reprojection_calibration.hpp"
 
+#include <format>
+#include <fstream>
 #include <ranges>
 
 #include "config/config_parse.hpp"
@@ -37,7 +39,11 @@ std::optional<AppArgs> ParseArgs(int const argc, char const* const argv[]) {
         return std::nullopt;  // LCOV_EXCL_LINE
     }
 
-    return AppArgs{paths->data_path, *config, *db};
+    // The calibration is written next to the database (ex. data.calib.db3 -> data.calib.toml).
+    fs::path toml_path{sqlite3_db_filename(db->get(), "main")};
+    toml_path.replace_extension(".toml");
+
+    return AppArgs{paths->data_path, *config, *db, toml_path};
 }
 
 // TODO(Jack): To be honest I do not like having this function because now we parse the entire config twice. Once on the
@@ -60,11 +66,23 @@ Sensors ParseSensors(toml::table const& cfg_table) {
     return Sensors{camera_names, imu_name};
 }
 
-void Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input,
-               SqlitePtr const db) {
+toml::table Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs,
+                      std::optional<ImuInput> const& imu_input, SqlitePtr const db) {
     steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
 
-    RunCalibration(context, image_inputs, imu_input, db);
+    return RunCalibration(context, image_inputs, imu_input, db);
+}
+
+void SaveToml(toml::table const& table, fs::path const& path) {
+    std::ofstream file{path};
+    file << table << "\n";
+    // The write is buffered, so we need to close the file to see if there was an error (ex. the disk is full).
+    file.close();
+    if (not file) {
+        throw std::runtime_error(std::format("Could not write '{}'.", path.string()));
+    }
+
+    log->info(logging::ToOneLineJson({{"toml_path", path.string()}}));
 }
 
 // TODO(Jack): This is copy and pasted directly from `steps/src/utilities.hpp`. We should either put the method in a
@@ -86,7 +104,7 @@ bool SameTargetInfo(TargetInfo const& lhs, TargetInfo const& rhs) {
            lhs.unit_dimension == rhs.unit_dimension and lhs.asymmetric == rhs.asymmetric;
 }
 
-void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db) {
+toml::table CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db) {
     config::Config const config{config::Config::Parse(cfg_table)};
     // NOTE(Jack): The CalibrateFromFeatures can get a database that is partially written (ex. just the feature
     // extraction) so we call this here to make sure the entire schema/tables are set and present.
@@ -199,7 +217,7 @@ void CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration con
     steps::CalibrationContext const context{steps::CreateCalibrationContext(config.application, assets, db)};
     database::StepCacheKeysUpdate(db.get(), cache_keys);
 
-    RunCalibration(context, image_inputs, imu_input, db);
+    return RunCalibration(context, image_inputs, imu_input, db);
 }
 
 }  // namespace reprojection::application
