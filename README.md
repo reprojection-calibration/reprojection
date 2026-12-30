@@ -97,8 +97,7 @@ calibration is. The validation tool is free and open to everyone, and it will st
 ## Calibration targets
 
 Open the [target generator](https://www.reprojection-labs.com/target/aprilgrid3-standard) to show a target on a
-screen or download it for printing. It has Aprilgrid3, checkerboard and circle grid targets. Target names there are
-columns × rows, but `pattern_size` is rows, then columns.
+screen or download it for printing. It has Aprilgrid3, checkerboard and circle grid targets.
 
 We recommend Aprilgrid3. The Kalibr Aprilgrid is not supported.
 
