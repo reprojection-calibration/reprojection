@@ -98,10 +98,9 @@ std::optional<SqlitePtr> Open(fs::path const& workspace_dir, fs::path const& dat
 
 void SaveToml(toml::table const& table, fs::path const& path) {
     std::ofstream file{path};
-    // By default toml++ indents the sub-tables, which is not common in toml files.
     file << toml::toml_formatter{table, toml::toml_formatter::default_flags & ~toml::format_flags::indent_sub_tables}
          << "\n";
-    // The write is buffered, so we need to close the file to see if there was an error (ex. the disk is full).
+
     file.close();
     if (not file) {
         throw std::runtime_error(std::format("Could not write '{}'.", path.string()));

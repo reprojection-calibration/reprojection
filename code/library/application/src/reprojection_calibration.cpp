@@ -32,7 +32,9 @@ std::optional<AppArgs> ParseArgs(int const argc, char const* const argv[]) {
         return std::nullopt;  // LCOV_EXCL_LINE
     }
 
-    return AppArgs{paths->data_path, *config, *db, OutputPath(paths->workspace_dir, paths->data_path, ".calib.toml")};
+    fs::path const config_path{OutputPath(paths->workspace_dir, paths->data_path, ".calib.toml")};
+
+    return AppArgs{paths->data_path, *config, *db, config_path};
 }
 
 // TODO(Jack): To be honest I do not like having this function because now we parse the entire config twice. Once on the
@@ -58,7 +60,8 @@ Sensors ParseSensors(toml::table const& cfg_table) {
 void Calibrate(AppArgs const& args, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input) {
     steps::CalibrationContext const context{steps::InitializeCalibration(args.config, args.db)};
 
-    SaveToml(RunCalibration(context, image_inputs, imu_input, args.db), args.toml_path);
+    toml::table const calib_result{RunCalibration(context, image_inputs, imu_input, args.db)};
+    SaveToml(calib_result, args.toml_path);
 
     std::cout << "The future is calibrated!\n";
 }
