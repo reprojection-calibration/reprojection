@@ -26,7 +26,7 @@ SplineInit::SplineInit(CamStageIds const& cam, SqlitePtr const db)
     : camera_id_{cam.asset_id},
       // ERROR(Jack): Am I crazy or should I not be using the optimized bundle adjustment poses and not the
       // unrefined pose init poses here? For some reason when I do that the extrinsic init does not work properly,
-      // we need to look at this in the debug dashboard and figure out what is going on here. The entire "align
+      // we need to look at this in the validation tool and figure out what is going on here. The entire "align
       // rotations" thing play an important part here I think. This is a known problem.
       camera_poses_{database::CameraPosesSelect(db.get(), cam.pose_init_id, cam.asset_id)},
       targets_id_{cam.targets_id},

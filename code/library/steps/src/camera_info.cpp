@@ -49,7 +49,7 @@ void CameraInfoStep::Execute(StepId const step_id, SqlitePtr const db) const {
                                         {"width", camera_info.bounds.u_max}}}}));
 
     // TODO(Jack): With this one stored sample can we do anything smart like allows reruns even when the source data is
-    // gone? We should at least offer the user the chance to view this image in the dashboard.
+    // gone? We should at least offer the user the chance to view this image in the validation tool.
     // NOTE(Jack): We take this one image and write it to the database. This is a little arbitrary but it is nice
     // to at least have one image in the calibration record.
     std::vector<uchar> buffer;

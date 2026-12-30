@@ -119,7 +119,7 @@ struct Config {
          *  Required.
          *
          * Used to identify the input data stream from application data sources (ex. ROS topic names) and improve human
-         * readability of the diagnostic outputs and dashboard display.
+         * readability of the diagnostic outputs.
          */
         std::string sensor_name;
     };
@@ -135,7 +135,7 @@ struct Config {
          *  Required.
          *
          * Used to identify the input data stream from application data sources (ex. ROS topic names) and improve human
-         * readability of the diagnostic outputs and dashboard display.
+         * readability of the diagnostic outputs.
          */
         std::string sensor_name;
     };
