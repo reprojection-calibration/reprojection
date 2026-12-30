@@ -64,7 +64,7 @@ pattern_size = [5, 4]
 * For ROS data, `sensor_name` must match the topic exactly.
 * For stereo calibration, add a `[cam1]` section.
 * For visual-inertial calibration, add an `[imu]` section with its `sensor_name`.
-* Stereo and visual-inertial calibration need the correct `unit_dimension`, otherwise the scale is wrong.
+* For stereo and visual-inertial calibration, set `unit_dimension` in `[target]` to the size you measure on your target in meters. Otherwise the scale is wrong.
 * Unknown keys and sensors that are not in your data are not allowed.
 
 See the [full example](code/test_data/calibration_config.toml), the
