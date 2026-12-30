@@ -1,5 +1,8 @@
 #include "io.hpp"
 
+#include <format>
+#include <fstream>
+
 #include "application/cli_utils.hpp"
 #include "config/config_loading.hpp"
 #include "database/calib_db.hpp"
@@ -91,6 +94,20 @@ std::optional<SqlitePtr> Open(fs::path const& workspace_dir, fs::path const& dat
     log->info(logging::ToOneLineJson({{"db_path", db_path.string()}, {"exists", db_exists}}));
 
     return database::OpenCalibDb(db_path, not db_exists);
+}
+
+void SaveToml(toml::table const& table, fs::path const& path) {
+    std::ofstream file{path};
+    // By default toml++ indents the sub-tables, which is not common in toml files.
+    file << toml::toml_formatter{table, toml::toml_formatter::default_flags & ~toml::format_flags::indent_sub_tables}
+         << "\n";
+    // The write is buffered, so we need to close the file to see if there was an error (ex. the disk is full).
+    file.close();
+    if (not file) {
+        throw std::runtime_error(std::format("Could not write '{}'.", path.string()));
+    }
+
+    log->info(logging::ToOneLineJson({{"toml_path", path.string()}}));
 }
 
 }  // namespace reprojection::application

@@ -1,12 +1,10 @@
 #include "application/reprojection_calibration.hpp"
 
 #include <format>
-#include <fstream>
 #include <ranges>
 
 #include "config/config_parse.hpp"
 #include "database/calib_db.hpp"
-#include "logging/logging.hpp"
 #include "steps/camera_info.hpp"
 #include "steps/feature_extraction.hpp"
 #include "steps/imu_data_loading.hpp"
@@ -16,12 +14,6 @@
 #include "io.hpp"
 
 namespace reprojection::application {
-
-namespace {
-
-auto const log{logging::Get("application")};
-
-}  // namespace
 
 std::optional<AppArgs> ParseArgs(int const argc, char const* const argv[]) {
     auto const paths{ParseCommandLineInput(argc, argv)};
@@ -62,25 +54,10 @@ Sensors ParseSensors(toml::table const& cfg_table) {
     return Sensors{camera_names, imu_name};
 }
 
-toml::table Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs,
-                      std::optional<ImuInput> const& imu_input, SqlitePtr const db) {
-    steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
+void Calibrate(AppArgs const& args, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input) {
+    steps::CalibrationContext const context{steps::InitializeCalibration(args.config, args.db)};
 
-    return RunCalibration(context, image_inputs, imu_input, db);
-}
-
-void SaveToml(toml::table const& table, fs::path const& path) {
-    std::ofstream file{path};
-    // By default toml++ indents the sub-tables, which is not common in toml files.
-    file << toml::toml_formatter{table, toml::toml_formatter::default_flags & ~toml::format_flags::indent_sub_tables}
-         << "\n";
-    // The write is buffered, so we need to close the file to see if there was an error (ex. the disk is full).
-    file.close();
-    if (not file) {
-        throw std::runtime_error(std::format("Could not write '{}'.", path.string()));
-    }
-
-    log->info(logging::ToOneLineJson({{"toml_path", path.string()}}));
+    SaveToml(RunCalibration(context, image_inputs, imu_input, args.db), args.toml_path);
 }
 
 // TODO(Jack): This is copy and pasted directly from `steps/src/utilities.hpp`. We should either put the method in a

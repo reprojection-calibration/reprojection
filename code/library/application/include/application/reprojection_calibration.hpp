@@ -29,11 +29,8 @@ std::optional<AppArgs> ParseArgs(int const argc, char const* const argv[]);
 
 Sensors ParseSensors(toml::table const& cfg_table);
 
-// Returns the calibrated intrinsics and extrinsics, use SaveToml() to write them to a file.
-toml::table Calibrate(toml::table const& cfg_table, ImageInputs const& image_inputs,
-                      std::optional<ImuInput> const& imu_input, SqlitePtr db);
-
-void SaveToml(toml::table const& table, fs::path const& path);
+// Writes the calibrated intrinsics and extrinsics to args.toml_path.
+void Calibrate(AppArgs const& args, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input);
 
 struct SelectedTarget {
     std::int64_t asset_id;
@@ -64,6 +61,8 @@ struct SelectedCalibration {
     std::optional<SelectedImu> imu;
 };
 
+// NOTE(Jack): Unlike Calibrate() this returns the calibration instead of writing it to a file, because the calling
+// application might not have a file system (ex. the web app).
 // TODO(Jack): Add imu calibration.
 toml::table CalibrateFromFeatures(toml::table const& cfg_table, SelectedCalibration const& selection, SqlitePtr db);
 

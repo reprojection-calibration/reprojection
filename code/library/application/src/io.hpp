@@ -27,4 +27,6 @@ fs::path OutputPath(fs::path const& workspace_dir, fs::path const& data_path, st
 
 std::optional<SqlitePtr> Open(fs::path const& workspace_dir, fs::path const& data_path);
 
+void SaveToml(toml::table const& table, fs::path const& path);
+
 }  // namespace reprojection::application

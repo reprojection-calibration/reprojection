@@ -52,8 +52,7 @@ int main(int argc, char* argv[]) {
 
     ImageInputs const image_inputs{{sensors.camera_names.front(), {image_source, video_capture->GetSignature()}}};
 
-    toml::table const calibration{application::Calibrate(app_args->config, image_inputs, std::nullopt, app_args->db)};
-    application::SaveToml(calibration, app_args->toml_path);
+    application::Calibrate(*app_args, image_inputs, std::nullopt);
 
     return EXIT_SUCCESS;
 }

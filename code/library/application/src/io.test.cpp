@@ -89,3 +89,13 @@ TEST(ApplicationIO, TestOpen) {
     auto const db_exists{application::Open(bag_file.Path().parent_path(), bag_file.Path())};
     EXPECT_TRUE(db_exists.has_value());
 }
+
+TEST(ApplicationIO, TestSaveToml) {
+    toml::table const table{{"workflow1", toml::table{{"type", "cam"}}}};
+
+    TemporaryFile const file{".toml"};
+    application::SaveToml(table, file.Path());
+    EXPECT_EQ(toml::parse_file(file.Path().string()), table);
+
+    EXPECT_THROW(application::SaveToml(table, "/nonexistent/calibration.toml"), std::runtime_error);
+}
