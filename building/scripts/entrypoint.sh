@@ -10,42 +10,11 @@ APP_FLAVOR=${APP_FLAVOR:-unset}
 # start looking.
 export XDG_RUNTIME_DIR="/tmp/runtime-ubuntu"
 
-config=""
-data=""
-workspace=""
+# NOTE(Jack): The app checks the arguments, so we just pass them on. We need to clear them here because otherwise the
+# sourced ROS setup scripts would see them too.
+app_args=("$@")
+set --
 
-while [[ $# -gt 0 ]]; do
-    case "$1" in
-        --config)
-          config="${2}"
-          shift 2
-          ;;
-        --data)
-          data="${2}"
-          shift 2
-          ;;
-        --workspace)
-          workspace="${2}"
-          shift 2
-          ;;
-        *)
-          echo "Error: unexpected argument '$1'." >&2
-          exit 1
-          ;;
-    esac
-done
-
-[[ -n "${config}" ]] || { echo "Error: missing --config flag." >&2; exit 1; }
-[[ -n "${data}" ]] || { echo "Error: missing --data flag." >&2; exit 1; }
-[[ -n "${workspace}" ]] || { echo "Error: missing --workspace flag." >&2; exit 1; }
-
-[[ -f "${config}" ]] || { echo "Error: config does not exist: ${config}" >&2; exit 1; }
-[[ -e "${data}" ]] || { echo "Error: data does not exist: ${data}" >&2; exit 1; }
-[[ -d "${workspace}" ]] || { echo "Error: workspace does not exist: ${workspace}" >&2; exit 1; }
-
-app_args=(--config "${config}" --data "${data}" --workspace "${workspace}")
-
-# -- run the calibration -- #
 case "${APP_FLAVOR}" in
   ros1)
     set +u
@@ -69,9 +38,3 @@ case "${APP_FLAVOR}" in
     exit 1
     ;;
 esac
-
-# -- run the report generation -- #
-# shellcheck disable=SC1091
-source "${REPROJECTION_VENV}/bin/activate"
-
-python3 -m report.run --workspace "${workspace}"

@@ -52,7 +52,8 @@ int main() {
     // image signature will get hashed inside the application itself.
     ImageInputs const image_inputs{testing_utilities::TestDatabaseImageInputs(context.assets.cameras)};
 
-    application::Calibrate(cfg_table, image_inputs, ImuInput{{}, ""}, db);
+    application::AppArgs const args{record_path, cfg_table, db, "/tmp/pose_initialization.calib.toml"};
+    application::Calibrate(args, image_inputs, ImuInput{{}, ""});
 
     return EXIT_SUCCESS;
 }

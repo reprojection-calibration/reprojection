@@ -88,7 +88,7 @@ class ReprojectionError_T {
             // I tried for a while to simply return false here and let the optimizer use that as a signal to discover
             // which parts of the parameter space are bad for business. For whatever reason this did not work and the
             // "Treating it as a step with infinite cost" was constantly printed during optimization and the end results
-            // as viewed in the dashboard were not satisfactory. You can see others discuss the idea here
+            // were not satisfactory. You can see others discuss the idea here
             // https://groups.google.com/g/ceres-solver/c/PPrZo0rxCno/m/kH98OIw6CgAJ?pli=1
             //
             // In the end the best solution I settled on was to set the residual to a constant arbitrary non-zero value

@@ -1,4 +1,5 @@
 #include <iostream>
+#include <optional>
 
 #include <application/reprojection_calibration.hpp>
 
@@ -47,29 +48,28 @@ int main(int argc, char* argv[]) {
         image_inputs.emplace(camera_name, ImageInput{ros2::ImageSource{image_bag_reader}, *image_signature});
     }
 
-    // Early execution and return for the camera only intrinsic only case.
-    if (not sensors.imu_name.has_value()) {
-        application::Calibrate(app_args->config, image_inputs, std::nullopt, app_args->db);
+    // NOTE(Jack): Just like for the images, the ImuSource references its SingleTopicBagReader, so the reader needs to
+    // remain alive until Calibrate() returns.
+    std::optional<ros2::SingleTopicBagReader> imu_bag_reader;
+    std::optional<ImuInput> imu_input;
+    if (sensors.imu_name) {
+        auto imu_reader_result{ros2::SingleTopicBagReader::Create(app_args->data_path, *sensors.imu_name)};
+        if (std::holds_alternative<ros2::BagError>(imu_reader_result)) {
+            std::cerr << std::get<ros2::BagError>(imu_reader_result).message << "\n";
+            return EXIT_FAILURE;
+        }
+        imu_bag_reader.emplace(std::move(std::get<ros2::SingleTopicBagReader>(imu_reader_result)));
 
-        return EXIT_SUCCESS;
+        auto const imu_signature{ros2::SerializeBagTopic(*imu_bag_reader)};
+        if (not imu_signature) {
+            std::cerr << "Unable to calculate imu data signature!\n";
+            return EXIT_FAILURE;
+        }
+
+        imu_input = ImuInput{ros2::ImuSource{*imu_bag_reader}, *imu_signature};
     }
 
-    auto imu_reader_result{ros2::SingleTopicBagReader::Create(app_args->data_path, *sensors.imu_name)};
-    if (std::holds_alternative<ros2::BagError>(imu_reader_result)) {
-        std::cerr << std::get<ros2::BagError>(imu_reader_result).message << "\n";
-        return EXIT_FAILURE;
-    }
-    auto& imu_bag_reader{std::get<ros2::SingleTopicBagReader>(imu_reader_result)};
-
-    ros2::ImuSource imu_source{imu_bag_reader};
-
-    auto const imu_signature{ros2::SerializeBagTopic(imu_bag_reader)};
-    if (not imu_signature) {
-        std::cerr << "Unable to calculate image data signature!\n";
-        return EXIT_FAILURE;
-    }
-
-    application::Calibrate(app_args->config, image_inputs, ImuInput{imu_source, *imu_signature}, app_args->db);
+    application::Calibrate(*app_args, image_inputs, imu_input);
 
     return EXIT_SUCCESS;
 }

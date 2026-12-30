@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
 
-# NOTE(Jack): This is the one version of the entire repository. The applications and python packages are intentionally
-# not versioned separately. When a change of this version is merged to main, CI creates the matching git tag and
-# release. See the "Releasing" section of the README.
+# NOTE(Jack): This is the one version of the entire repository. The applications are intentionally not versioned
+# separately. When a change of this version is merged to main, CI creates the matching git tag and release. See the
+# "Releasing" section of the README.
 project(
         reprojection
-        VERSION 4.1.0
+        VERSION 5.0.0
         LANGUAGES C CXX
 )
 

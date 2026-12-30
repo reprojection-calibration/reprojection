@@ -9,6 +9,7 @@
 #include "testing_utilities/temporary_file.hpp"
 
 using namespace reprojection;
+namespace fs = std::filesystem;
 using TemporaryFile = testing_utilities::TemporaryFile;
 
 TEST(ApplicationIO, TestParseCommandLineInput) {
@@ -56,6 +57,18 @@ TEST(ApplicationIO, TestBadLoad) {
     EXPECT_FALSE(result.has_value());
 }
 
+TEST(ApplicationIO, TestOutputPath) {
+    // A file (ex. ROS1 bag)
+    TemporaryFile const bag_file{".bag", "imaginary_content_so_the_file_gets_created"};
+    EXPECT_EQ(application::OutputPath("/workspace", bag_file.Path(), ".calib.toml"),
+              fs::path{"/workspace"} / (bag_file.Path().stem().string() + ".calib.toml"));
+
+    // A folder (ex. ROS2 bag), with and without a trailing slash
+    EXPECT_EQ(application::OutputPath("/workspace", "/data/recording/", ".calib.db3"),
+              "/workspace/recording.calib.db3");
+    EXPECT_EQ(application::OutputPath("/workspace", "/data/recording", ".calib.db3"), "/workspace/recording.calib.db3");
+}
+
 TEST(ApplicationIO, TestOpen) {
     auto db{application::Open("", "")};
     EXPECT_FALSE(db.has_value());
@@ -75,4 +88,14 @@ TEST(ApplicationIO, TestOpen) {
     // Here an already existing database will be opened.
     auto const db_exists{application::Open(bag_file.Path().parent_path(), bag_file.Path())};
     EXPECT_TRUE(db_exists.has_value());
+}
+
+TEST(ApplicationIO, TestSaveToml) {
+    toml::table const table{{"workflow1", toml::table{{"type", "cam"}}}};
+
+    TemporaryFile const file{".toml"};
+    application::SaveToml(table, file.Path());
+    EXPECT_EQ(toml::parse_file(file.Path().string()), table);
+
+    EXPECT_THROW(application::SaveToml(table, "/nonexistent/calibration.toml"), std::runtime_error);
 }

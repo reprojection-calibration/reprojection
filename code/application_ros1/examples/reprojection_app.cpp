@@ -1,5 +1,6 @@
 #include <cstdlib>
 #include <iostream>
+#include <optional>
 
 // WARN(Jack): We should be able to include this like #include <reprojection/application/*.hpp> but the install paths
 // are not working like we want! We need to take a look at this. We want this so we can prevent file name collisions and
@@ -40,34 +41,32 @@ int main(int argc, char* argv[]) {
         image_inputs.emplace(camera_name, ImageInput{ros1::ImageSource{image_bag_reader}, *image_data_signature});
     }
 
-    // Early execution and return for the camera only intrinsic only case.
-    if (not sensors.imu_name.has_value()) {
-        application::Calibrate(app_args->config, image_inputs, std::nullopt, app_args->db);
+    // NOTE(Jack): Just like for the images, the ImuSource references its SingleTopicBagReader, so the reader needs to
+    // remain alive until Calibrate() returns.
+    std::optional<ros1::SingleTopicBagReader> imu_bag_reader;
+    std::optional<ImuInput> imu_input;
+    if (sensors.imu_name) {
+        auto imu_reader_result{ros1::SingleTopicBagReader::Create(app_args->data_path, *sensors.imu_name)};
+        if (std::holds_alternative<ros1::BagError>(imu_reader_result)) {
+            std::cerr << std::get<ros1::BagError>(imu_reader_result).message << "\n";
+            return EXIT_FAILURE;
+        }
+        imu_bag_reader.emplace(std::move(std::get<ros1::SingleTopicBagReader>(imu_reader_result)));
 
-        return EXIT_SUCCESS;
+        // TODO(Jack): Right now the only way for the ROS1 app that we detect the bag does not contain the topic is here
+        // when we try to calculate the signature but find the topic is empty. We should not wait until this point! If
+        // the topic is not present then we should not even allow the construction of the SingleTopicBagReader like how
+        // we do in the ros2 app.
+        auto const imu_signature{ros1::SerializeBagTopic(*imu_bag_reader)};
+        if (not imu_signature) {
+            std::cerr << "Unable to calculate imu data signature!\n";
+            return EXIT_FAILURE;
+        }
+
+        imu_input = ImuInput{ros1::ImuSource{*imu_bag_reader}, *imu_signature};
     }
 
-    auto const imu_reader_result{ros1::SingleTopicBagReader::Create(app_args->data_path, *sensors.imu_name)};
-    if (std::holds_alternative<ros1::BagError>(imu_reader_result)) {
-        std::cerr << std::get<ros1::BagError>(imu_reader_result).message << "\n";
-        return EXIT_FAILURE;
-    }
-    auto const& imu_bag_reader{std::get<ros1::SingleTopicBagReader>(imu_reader_result)};
-
-    ros1::ImuSource imu_source{imu_bag_reader};
-
-    // TODO(Jack): Right now the only way for the ROS1 app that we detect the bag does not contain the topic is here
-    // when we try to calculate the signature but find the topic is empty. We should not wait until this point! If the
-    // topic is not present then we should not even allow the construction of the SingleTopicBagReader like how we do in
-    // the ros2 app.
-    auto const imu_data_signature{ros1::SerializeBagTopic(imu_bag_reader)};
-    if (not imu_data_signature) {
-        std::cerr << "Unable to calculate imu data signature!\n";
-        return EXIT_FAILURE;
-    }
-
-    // Camera-imu extrinsic and intrinsic case.
-    application::Calibrate(app_args->config, image_inputs, ImuInput{imu_source, *imu_data_signature}, app_args->db);
+    application::Calibrate(*app_args, image_inputs, imu_input);
 
     return EXIT_SUCCESS;
 }

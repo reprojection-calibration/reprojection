@@ -38,11 +38,6 @@ An example command to build the video file application is:
 Pass `--memory` to change the RAM allowance, for example `--memory 16` (unit is GB). The build uses one CPU core per
 2 GB, so more memory also makes it faster.
 
-The application automatically outputs a PDF report and toml file containing the calibration, but if you want a more
-in-depth look into the calibration process you will also want to build the dashboard.
-
-    ./building/local/build_image.sh --stage dashboard
-
 > [!NOTE]
 > The `video-file-app` only supports monocular camera calibration. For stereo or visual-inertial calibration you need
 > to use the ROS based applications.
@@ -66,12 +61,18 @@ An example command to run the `video-file` application is:
 > [!TIP]
 > If the `--workspace` argument is not provided it will default to the data's directory.
 
-This will output the calibration toml file and a report PDF to the workspace directory. To run the interactive dashboard
-run the following command (use your workspace's path where the database is):
+This writes two files to the workspace directory:
 
-    ./building/local/run_dashboard.sh /home/user/data/
+1) `*.calib.toml` - The calibrated intrinsics and extrinsics
+2) `*.calib.db3` - The database with all data and results of the calibration process
 
-Then open the link shown in the terminal.
+## Validate the results
+
+Open the `*.calib.db3` database in the validation tool to see how good your calibration is:
+
+**[reprojection-labs.com/app/validation](https://www.reprojection-labs.com/app/validation)**
+
+The validation tool is free and open to everyone, and it will stay that way forever.
 
 ## Configuration
 
@@ -135,8 +136,7 @@ of the toolchain:
 ### Releasing
 
 The entire repository has one version, which is set in the `project()` call in
-[code/library/CMakeLists.txt](code/library/CMakeLists.txt). The applications and Python packages are not versioned
-separately.
+[code/library/CMakeLists.txt](code/library/CMakeLists.txt). The applications are not versioned separately.
 
 To make a release, change that version and merge it to `main`. Once CI passes, it creates the matching git tag and GitHub
 release. If the version did not change, no release is created.

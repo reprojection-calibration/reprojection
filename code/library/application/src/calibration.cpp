@@ -1,5 +1,7 @@
 #include "calibration.hpp"
 
+#include <ranges>
+
 #include "config/config_parse.hpp"
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
@@ -18,6 +20,8 @@
 #include "steps/visual_inertial_init.hpp"
 #include "steps/visual_inertial_opt.hpp"
 
+#include "calibration_toml.hpp"
+
 namespace reprojection::application {
 
 namespace {
@@ -26,8 +30,8 @@ auto const log{logging::Get("application")};
 
 }  // namespace
 
-void RunCalibration(steps::CalibrationContext const& context, ImageInputs const& image_inputs,
-                    std::optional<ImuInput> const& imu_input, SqlitePtr const db) {
+toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs const& image_inputs,
+                           std::optional<ImuInput> const& imu_input, SqlitePtr const db) {
     // Only one target is allowed.
     steps::TargetInfoStep const target_info{context.assets.target.id, context.assets.target.config};
     StepId const target_info_id{RunStep<steps::TargetInfoStep>(context.workflow_id, target_info, db)};
@@ -37,6 +41,8 @@ void RunCalibration(steps::CalibrationContext const& context, ImageInputs const&
     // TODO(Jack): What is better, 'cam0' or 'reference_cam'?
     // NOTE(Jack): We arbitrarily choose the first camera as the reference camera. This is an open point!
     auto const& cam0{cam_stages.front()};
+
+    std::vector<ExtrinsicResult> extrinsics;
 
     bool const is_multicam{std::size(context.assets.cameras) > 1};
 
@@ -58,6 +64,11 @@ void RunCalibration(steps::CalibrationContext const& context, ImageInputs const&
                                                  context.application.approx_sync_delta_ns,
                                                  db};
         stereo_rig_opt_id = RunStep<steps::StereoRigOpt>(context.workflow_id, stereo_rig_opt, db);
+
+        for (auto const& cam_i : cam_stages | std::views::drop(1)) {
+            // cppcheck-suppress useStlAlgorithm
+            extrinsics.push_back({stereo_rig_opt_id, cam_i.asset_id, cam0.asset_id});
+        }
 
         // TODO(Jack): Should we be using the rig poses here for the cam-imu extrinsic calibration? I think so.
     }
@@ -94,11 +105,11 @@ void RunCalibration(steps::CalibrationContext const& context, ImageInputs const&
                                               db};
         StepId const vi_opt_id{steps::RunStep<steps::VisualInertialOpt>(context.workflow_id, vi_opt, db)};
 
-        static_cast<void>(vi_opt_id);
+        extrinsics.push_back({vi_opt_id, imu_id, cam0.asset_id});
     }
     // LCOV_EXCL_STOP
 
-    std::cout << "The future is calibrated!\n";
+    return CalibrationToml(context, cam_stages, extrinsics, db);
 }
 
 std::vector<CamStageIds> CamStages(steps::CalibrationContext const& context, StepId const& target_info_id,
