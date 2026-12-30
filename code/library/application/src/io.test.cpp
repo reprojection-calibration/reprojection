@@ -63,9 +63,10 @@ TEST(ApplicationIO, TestOutputPath) {
     EXPECT_EQ(application::OutputPath("/workspace", bag_file.Path(), ".calib.toml"),
               fs::path{"/workspace"} / (bag_file.Path().stem().string() + ".calib.toml"));
 
-    // A folder (ex. ROS2 bag)
+    // A folder (ex. ROS2 bag), with and without a trailing slash
     EXPECT_EQ(application::OutputPath("/workspace", "/data/recording/", ".calib.db3"),
               "/workspace/recording.calib.db3");
+    EXPECT_EQ(application::OutputPath("/workspace", "/data/recording", ".calib.db3"), "/workspace/recording.calib.db3");
 }
 
 TEST(ApplicationIO, TestOpen) {

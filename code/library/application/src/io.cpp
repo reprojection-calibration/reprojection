@@ -58,9 +58,10 @@ std::optional<toml::table> LoadConfig(fs::path const& cfg_path) {
 }
 
 fs::path OutputPath(fs::path const& workspace_dir, fs::path const& data_path, std::string const& extension) {
-    // Handle the case that the input data is a file (ex. ROS1 bag) or a folder (ex. ROS2 bag).
+    // Handle the case that the input data is a file (ex. ROS1 bag) or a folder (ex. ROS2 bag). A folder can be passed
+    // with or without a trailing slash, therefore we always add one (it does nothing if there already is one).
     std::string const data_name{fs::is_regular_file(data_path) ? data_path.stem().string()
-                                                               : data_path.parent_path().filename().string()};
+                                                               : (data_path / "").parent_path().filename().string()};
 
     return workspace_dir / (data_name + extension);
 }
