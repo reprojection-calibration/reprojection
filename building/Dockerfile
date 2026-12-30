@@ -1,5 +1,4 @@
 ARG BASE_IMAGE=ubuntu:24.04@sha256:186072bba1b2f436cbb91ef2567abca677337cfc786c86e107d25b7072feef0c
-ARG PYTHON_3_12_SLIM=python:3.12-slim@sha256:3d5ed973e45820f5ba5e46bd065bd88b3a504ff0724d85980dcd05eab361fcf4
 
 FROM ${BASE_IMAGE} AS configuration-stage
 
@@ -10,19 +9,8 @@ ARG SOURCE_INSTALL_UTILS=building/install_scripts/source_install_utils.sh
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 WORKDIR /buildroot
 
-# NOTE(Jack): What is going on here? Let me explain :)
-#
-# We use an sqlite database for both the calibration process and the post-calibration report generation and dashboard
-# visualizations. To prevent code duplication we write our sql statements into text files in the `code/resources/sql` folder. This
-# prevents us from having to write out the command in the source code in two places - a basic good design principle.
-#
-# The challenge however is how to deliver the sql statement files to both the libary and python visualization code?
-# These environmental variables here are the solution to that problem. The most important factor is that for the python
-# code we need to actually copy the files into the image because they are loaded at run time. I should also note that if
-# your are doing local development of the python tooling you will need to set REPROJECTION_SQL_PYTHON_DIR to the correct
-# folder on the host system.
+# The library build reads the sql statement files from here, see code/library/database/CMakeLists.txt.
 ENV REPROJECTION_SQL_DIR=code/thirdparty/schemas/sql
-ENV REPROJECTION_SQL_PYTHON_DIR=/temporary/${REPROJECTION_SQL_DIR}
 
 
 FROM configuration-stage AS apt-base-stage
@@ -51,9 +39,6 @@ ARG APT_INSTALL_CMAKE=building/install_scripts/apt_install_cmake.sh
 RUN --mount=type=bind,source=${APT_INSTALL_CMAKE},target=/temporary/${APT_INSTALL_CMAKE} \
     /temporary/${APT_INSTALL_CMAKE}
 
-ARG APT_INSTALL_PYENV_DEPS=building/install_scripts/apt_install_pyenv_deps.sh
-RUN --mount=type=bind,source=${APT_INSTALL_PYENV_DEPS},target=/temporary/${APT_INSTALL_PYENV_DEPS} \
-    /temporary/${APT_INSTALL_PYENV_DEPS}
 
 FROM apt-base-stage AS source-build-stage
 
@@ -78,31 +63,6 @@ FROM apt-base-stage AS base-stage
 COPY --from=source-build-stage /usr/local /usr/local
 RUN ldconfig
 
-# TODO(Jack): We cannot install to the default $HOME directory (pyenv's default) because in our current userless setup
-# that defaults to /root. This is fine during the build process but the second that we actually want to run the
-# the dashboard for example we get 'permission denied' errors from the python environment.
-ENV PYENV_ROOT="/opt/.pyenv"
-ENV PATH="${PYENV_ROOT}/shims:${PYENV_ROOT}/bin:${PATH}"
-
-# NOTE(Jack): Here we set python 3.12 as the global python version so that way we are consistent across all base images
-# regardless of the application. This is why we needed to add '${PYENV_ROOT}/shims' to the PATH, because that is how
-# pyenv controls which python is dispatched (https://stackoverflow.com/questions/2116142/what-is-a-shim). The reason
-# that we set the global python version here and not in the pyenv installation script is because developers might run
-# the INSTALL_PYENV script locally as part of the python tooling venv installation, and we do not want to change a
-# users local system property like their global version :)
-ARG INSTALL_PYENV=building/install_scripts/install_pyenv.sh
-RUN --mount=type=bind,source=${INSTALL_PYENV},target=/temporary/${INSTALL_PYENV} \
-    /temporary/${INSTALL_PYENV}; \
-    pyenv global 3.12
-
-ARG BINDING_BUILD_VENV=/buildroot/.venv-binding-build
-RUN --mount=type=bind,source=building/scripts/requirements-binding-build-env.txt,target=/temporary/building/scripts/requirements-binding-build-env.txt \
-    python -m venv ${BINDING_BUILD_VENV}; \
-    ${BINDING_BUILD_VENV}/bin/python \
-      -m pip install -r /temporary/building/scripts/requirements-binding-build-env.txt
-
-ENV REPROJECTION_VENV=/buildroot/.venv-reprojection
-
 # We use ccache so that only changed files are recompiled. CMake uses it because of CMAKE_CXX_COMPILER_LAUNCHER. Docker
 # keeps /ccache between local builds, and .github/actions/docker-build/action.yml keeps it between CI runs.
 ENV CCACHE_DIR=/ccache
@@ -125,78 +85,6 @@ RUN --mount=type=bind,source=${CODE_CHECKS},target=/temporary/${CODE_CHECKS} \
     --mount=type=bind,source=building/,target=/temporary/building \
     --mount=type=bind,source=code/,target=/temporary/code \
     /temporary/${CODE_CHECKS}
-
-
-# NOTE(Jack): Python venvs can be heavy, confusing, and hard to handle sometimes. As an expedient to get the python
-# code checks up and running with the minumum viable dependencies we simply inherit from a default python base image
-# and install what we need to get the code checks done. Unintentionally this caused problems with isort not being able
-# to disinguish between "first party" and "third party" packages. But we solve it, please see the note in
-# code_checks_python.sh for more details.
-FROM ${PYTHON_3_12_SLIM} AS code-checks-python-stage
-
-RUN pip install black isort
-
-ARG CODE_CHECKS_PYTHON=building/scripts/code_checks_python.sh
-RUN --mount=type=bind,source=${CODE_CHECKS_PYTHON},target=/temporary/${CODE_CHECKS_PYTHON} \
-    --mount=type=bind,source=code/,target=/temporary/code \
-    /temporary/${CODE_CHECKS_PYTHON}
-
-FROM base-stage AS python-binding-stage
-
-# TODO(Jack): I wish we could also run the binding c++ side unit tests here but we do not.
-RUN --mount=type=bind,source=code/library/,target=/temporary/code/library \
-    --mount=type=bind,source=code/resources/,target=/temporary/code/resources \
-    --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
-    --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
-    --mount=type=cache,target=/ccache \
-        ${BINDING_BUILD_VENV}/bin/python \
-          -m build \
-          -Ccmake.define.BUILD_TESTING=OFF  \
-          -Ccmake.define.REPROJECTION_BUILD_PYTHON_BINDINGS=ON  \
-          --outdir /buildroot/wheels  \
-          --wheel \
-          /temporary/code/library/projection_functions
-
-
-FROM base-stage AS python-tooling-stage
-
-RUN --mount=type=bind,source=building/scripts/requirements-reprojection-env.txt,target=/temporary/building/scripts/requirements-reprojection-env.txt \
-    python -m venv ${REPROJECTION_VENV}; \
-    ${REPROJECTION_VENV}/bin/python \
-      -m pip install -r /temporary/building/scripts/requirements-reprojection-env.txt
-
-# Copy the code directly in because python has a lot of inplace build artefacts that are hard to keep off the local
-# system or run without special permissions that docker cannot provide. We copy it to the temporary directory so that
-# the scripts will work if we run this with a local mount of the code into the live container. This is a contradiction
-# because we copy the files in so they are not temporary.
-COPY code/python_tooling /temporary/code/python_tooling
-COPY ${REPROJECTION_SQL_DIR} ${REPROJECTION_SQL_PYTHON_DIR}
-
-ARG PACKAGE_DIRECTORY=/temporary/code/python_tooling
-ARG PROTO_DIRECTORY=/temporary/code/thirdparty/schemas/proto
-
-# Install the python binding wheel into the python tooling venv.
-RUN --mount=type=bind,from=python-binding-stage,source=/buildroot/wheels,target=/temporary/wheels \
-    ${REPROJECTION_VENV}/bin/python \
-      -m pip install /temporary/wheels/*.whl
-
-ARG BUILD_PYTHON_TOOLING=building/scripts/build_python_tooling.sh
-RUN --mount=type=bind,source=${BUILD_PYTHON_TOOLING},target=/temporary/${BUILD_PYTHON_TOOLING} \
-    --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
-    --mount=type=bind,source=code/thirdparty/schemas/proto,target=${PROTO_DIRECTORY} \
-    RUN_TESTS=1 /temporary/${BUILD_PYTHON_TOOLING}
-
-
-FROM python-tooling-stage AS dashboard-stage
-
-COPY building/scripts/entrypoint_dashboard.sh /buildroot/entrypoint_dashboard.sh
-
-ENTRYPOINT ["/buildroot/entrypoint_dashboard.sh"]
-
-
-FROM dashboard-stage AS dashboard-smoke-test-stage
-
-HEALTHCHECK --interval=1s --timeout=5s --retries=5 CMD curl --fail http://127.0.0.1:8050 || exit 1
 
 
 # The code coverage solution here was adopted from https://github.com/reprojection-calibration/cpp-coverage-example
@@ -227,15 +115,12 @@ RUN --mount=type=bind,source=${SOURCE_INSTALL_UTILS},target=/temporary/${SOURCE_
     --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
     --mount=type=bind,source=code/thirdparty/schemas/,target=/temporary/code/thirdparty/schemas \
     --mount=type=cache,target=/ccache \
-      source ${BINDING_BUILD_VENV}/bin/activate; \
       source /temporary/${SOURCE_INSTALL_UTILS}; \
       cmake_build \
         /temporary/code/library \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
         -DBUILD_TESTING=ON \
-        -DREPROJECTION_BUILD_PYTHON_BINDINGS=ON \
-        -DREPROJECTION_ENABLE_COVERAGE=ON \
-        -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"; \
+        -DREPROJECTION_ENABLE_COVERAGE=ON; \
       cmake_test \
         /temporary/code/library
 
@@ -309,14 +194,6 @@ RUN apt-get update;  \
     apt-get install --no-install-recommends --yes  \
         gdb; \
     rm --force --recursive /var/lib/apt/lists/*
-
-# TODO(Jack): I wish we could do something like 'pyenv set global ${BINDING_BUILD_VENV}' but I could not get that to
-# work.
-ENV PATH="${BINDING_BUILD_VENV}/bin:${PATH}"
-# TODO(Jack): I wish we could call something like '$(python -m pybind11 --cmakedir' instead of hardcoding it here or
-# be able to call that directly in the CLion dev toolchain but it does not allow us to evaluate expressions in the cmake
-# configuration, so our best option is to export this as an environmental variable here.
-ENV PYBIND11_DIR=/buildroot/.venv-binding-build/lib/python3.12/site-packages/pybind11/share/cmake/pybind11
 
 
 FROM base-stage AS release-build-stage
@@ -483,11 +360,6 @@ FROM ros1-base-stage AS ros1-app-stage
 ENV APP=/opt/reprojection/bin/application_ros1.reprojection_app
 ENV APP_FLAVOR=ros1
 
-# TODO(Jack): These four lines are copy and pasted now in all three release stages, is there anyway to simplify that?
-COPY --from=python-tooling-stage ${PYENV_ROOT} ${PYENV_ROOT}
-COPY --from=python-tooling-stage ${REPROJECTION_VENV} ${REPROJECTION_VENV}
-COPY ${REPROJECTION_SQL_DIR} ${REPROJECTION_SQL_PYTHON_DIR}
-
 COPY --from=ros1-release-build-stage /opt/reprojection /opt/reprojection
 COPY building/scripts/entrypoint.sh /buildroot/entrypoint.sh
 
@@ -499,10 +371,6 @@ FROM ros2-base-stage AS ros2-app-stage
 ENV APP=/opt/reprojection/bin/application_ros2.reprojection_app
 ENV APP_FLAVOR=ros2
 
-COPY --from=python-tooling-stage ${PYENV_ROOT} ${PYENV_ROOT}
-COPY --from=python-tooling-stage ${REPROJECTION_VENV} ${REPROJECTION_VENV}
-COPY ${REPROJECTION_SQL_DIR} ${REPROJECTION_SQL_PYTHON_DIR}
-
 COPY --from=ros2-release-build-stage /opt/reprojection /opt/reprojection
 COPY building/scripts/entrypoint.sh /buildroot/entrypoint.sh
 
@@ -513,10 +381,6 @@ FROM base-stage AS video-file-app-stage
 
 ENV APP=/opt/reprojection/bin/application.calibration
 ENV APP_FLAVOR=video-file
-
-COPY --from=python-tooling-stage ${PYENV_ROOT} ${PYENV_ROOT}
-COPY --from=python-tooling-stage ${REPROJECTION_VENV} ${REPROJECTION_VENV}
-COPY ${REPROJECTION_SQL_DIR} ${REPROJECTION_SQL_PYTHON_DIR}
 
 COPY --from=release-build-stage /opt/reprojection /opt/reprojection
 COPY building/scripts/entrypoint.sh /buildroot/entrypoint.sh
