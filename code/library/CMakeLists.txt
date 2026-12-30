@@ -59,6 +59,17 @@ if (BUILD_DOCS)
     set(DOXYGEN_HTML_OUTPUT "html")
     set(DOXYGEN_OUTPUT_DIRECTORY "docs")
     set(DOXYGEN_WARN_IF_UNDOCUMENTED "NO")
+    set(DOXYGEN_PROJECT_NAME "Reprojection")
+    set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${PROJECT_SOURCE_DIR}/README.md")
+    # Only document the library itself and not the applications, demos or tests.
+    set(DOXYGEN_EXCLUDE_PATTERNS
+            "*/demos/*"
+            "*/examples/*"
+            "*/test/*"
+            "*/testing_mocks/*"
+            "*/testing_utilities/*"
+            "*.test.cpp"
+    )
 
     doxygen_add_docs(
             docs
