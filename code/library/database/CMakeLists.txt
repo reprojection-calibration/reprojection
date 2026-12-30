@@ -1,9 +1,9 @@
 set(LIBRARY_NAME "database")
 
-# NOTE(Jack): The library and the web app share the sql files, which is why they are in the schemas submodule and not in this
-# cmake package. Therefore just like for the proto files below we need to backspace directories "../../../${sql}" to get
-# to the actual file. If this is a bad design to hardcode reference paths outside of the package we will find out one day
-# in the future!
+# NOTE(Jack): The library and the web app share the sql files, which is why they are in the schemas submodule and not in
+# this cmake package. Therefore just like for the proto files below we need to backspace directories to get to the actual
+# file. If this is a bad design to hardcode reference paths outside of the package we will find out one day in the
+# future!
 # WARN(Jack): If you change something in an .sql file you NEED to reload the cmake project! Otherwise the change will
 # not be reflected in the generated header file.
 set(SQL_FILES
@@ -65,13 +65,9 @@ set(SQL_FILES
         workflows_table.sql
 )
 
-set(SQL_DIR "$ENV{REPROJECTION_SQL_DIR}")
-
 foreach (sql ${SQL_FILES})
     get_filename_component(name ${sql} NAME_WE)
-    # TODO(Jack): Having to escape back three directories definitely looks a little hacky... but it gets the job done,
-    # at least in the clion dev toolchain process.
-    file(READ "../../../${SQL_DIR}/${sql}" contents)
+    file(READ "../../thirdparty/schemas/sql/${sql}" contents)
 
     set(SQL_STRING_ENTRIES
             "${SQL_STRING_ENTRIES}constexpr char const* const ${name} = R\"sql(\n${contents}\n)sql\";\n")

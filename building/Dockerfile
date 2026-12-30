@@ -9,9 +9,6 @@ ARG SOURCE_INSTALL_UTILS=building/install_scripts/source_install_utils.sh
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 WORKDIR /buildroot
 
-# The library build reads the sql statement files from here, see code/library/database/CMakeLists.txt.
-ENV REPROJECTION_SQL_DIR=code/thirdparty/schemas/sql
-
 
 FROM configuration-stage AS apt-base-stage
 
