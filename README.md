@@ -70,7 +70,7 @@ This writes two files to the workspace directory:
 
 Open the `*.calib.db3` database in the validation tool to see how good your calibration is:
 
-**[reprojectionlabs.com/app/validation](https://reprojectionlabs.com/app/validation)**
+**[reprojection-labs.com/app/validation](https://www.reprojection-labs.com/app/validation)**
 
 The validation tool is free and open to everyone, and it will stay that way forever.
 
