@@ -1,129 +1,131 @@
-# The future is calibrated!
+<p align="center">
+  <a href="https://github.com/reprojection-calibration/reprojection/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/reprojection-calibration/reprojection/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://reprojection-calibration.github.io/reprojection/"><img src="https://img.shields.io/github/deployments/reprojection-calibration/reprojection/github-pages?label=docs" alt="Docs"></a>
+</p>
 
-This is an application for target-based sensor calibration. It is completely dockerized and automatically compatible
-with ROS1, ROS2, and OpenCV data formats. Check out the project on YouTube
-[@ReprojectionLabs](https://www.youtube.com/@ReprojectionLabs) for useful tutorials.
+# Reprojection
 
-This application solves the following problems:
+Reprojection is an open source library for calibrating cameras and IMUs with a calibration target. It is developed by
+[Reprojection Labs](https://www.reprojection-labs.com).
 
-1) **Monocular camera calibration**
-2) **Stereo camera calibration**
-3) **Visual-inertial calibration**
+There are two ways to use it:
 
-The following features are planned and in progress:
+* **In your browser:** Go to **[reprojection-labs.com](https://www.reprojection-labs.com)**. This is the easiest way to
+  calibrate. There is nothing to install and your data stays on your computer.
+* **From source:** Build and run it yourself with Docker. The [steps](#build-it-yourself) are below.
 
-1) Visual-inertial temporal calibration
-2) Rolling shutter calibration
+|                             | [reprojection-labs.com](https://www.reprojection-labs.com) | From source                            |
+|-----------------------------|------------------------------------------------------------|----------------------------------------|
+| Setup                       | None                                                       | Linux and Docker                       |
+| Input                       | ROS1, ROS2, MCAP, webcam or live robot                     | ROS1, ROS2, video file or image folder |
+| Monocular calibration       | Yes                                                        | Yes                                    |
+| Stereo calibration          | Yes                                                        | Yes, with ROS data                     |
+| Visual-inertial calibration | Not yet                                                    | Yes, with ROS data                     |
 
-Anytime you have a question or comments please feel free to reach out to me
-on [GitHub](https://github.com/reprojection-calibration) or per [email](reprojection.calibration@gmail.com).
+Visual-inertial temporal calibration and rolling shutter calibration are planned.
 
-## Build
+## Build it yourself
 
-> [!IMPORTANT]
-> When you clone the repository make sure to specify `--recurse-submodules`
+You need Linux with a desktop (X11), [Docker](https://docs.docker.com/engine/install/) and a recording of a
+[calibration target](#calibration-targets).
 
-Data can be input as a ROS1 or ROS2 bag file, or in any format supported by the
-OpenCV [cv::VideoCapture](https://docs.opencv.org/3.4.20/d8/dfe/classcv_1_1VideoCapture.html) API (ex. an .mp4 video
-file or folder of images). The three different application types are:
+### 1. Clone
 
-1) `ros1-app`
-2) `ros2-app`
-3) `video-file-app` (supports cv::VideoCapture)
+    git clone --recurse-submodules https://github.com/reprojection-calibration/reprojection.git
+    cd reprojection
 
-An example command to build the video file application is:
+### 2. Build
+
+Build the application that matches your data:
+
+* `ros1-app`: ROS1 bag
+* `ros2-app`: ROS2 bag
+* `video-file-app`: Video file, image folder or anything else that OpenCV's
+  [cv::VideoCapture](https://docs.opencv.org/3.4.20/d8/dfe/classcv_1_1VideoCapture.html) can open
+
+For example, for a video file:
 
     ./building/local/build_image.sh --stage video-file-app
 
-Pass `--memory` to change the RAM allowance, for example `--memory 16` (unit is GB). The build uses one CPU core per
-2 GB, so more memory also makes it faster.
+The build uses 8 GB of RAM and one CPU core per 2 GB. If you have more RAM, for example `--memory 16` makes it faster.
 
-> [!NOTE]
-> The `video-file-app` only supports monocular camera calibration. For stereo or visual-inertial calibration you need
-> to use the ROS based applications.
+### 3. Configure
 
-## Run
+Create a `calibration_config.toml` that describes your cameras and your target:
 
-The application accepts four command line arguments:
+```toml
+[cam0]
+sensor_name = "/cam0/image_raw"
+camera_model = "double_sphere"
 
-1) `ros1`/`ros2`/`video-file` - The data input format which should match the application you built before
-2) `--config` - The path to the calibration configuration
-3) `--data` - The path to the calibration dataset
-4) `--workspace` - The path to a directory where output files can be written to
+[target]
+type = "aprilgrid3"
+pattern_size = [5, 4]
+```
 
-An example command to run the `video-file` application is:
+* For `camera_model`, choose one of the
+  [camera models](https://reprojection-calibration.github.io/reprojection/enums_8hpp.html#ac17721a449f03b50c739a2bc8e1766cf).
+* For `type`, choose one of the
+  [target types](https://reprojection-calibration.github.io/feature-extraction/types_8hpp.html#a0c57be14e398df94c0b27953408a293f).
+* For ROS data,
+  [`sensor_name`](https://reprojection-calibration.github.io/reprojection/structreprojection_1_1config_1_1Config_1_1Camera.html#a8c155111573210b28a46fbe76e847729)
+  must match the topic exactly.
+* For stereo calibration, add a
+  [`[cam1]`](https://reprojection-calibration.github.io/reprojection/structreprojection_1_1config_1_1Config.html#a06434534718432dd40775bd695a21c55)
+  section.
+* For visual-inertial calibration, add an
+  [`[imu]`](https://reprojection-calibration.github.io/reprojection/structreprojection_1_1config_1_1Config.html#ac2d5c62607afcf8d2aaed2c5fc6f0a75)
+  section with its `sensor_name`.
+* For stereo and visual-inertial calibration, set
+  [`unit_dimension`](https://reprojection-calibration.github.io/reprojection/structreprojection_1_1config_1_1Config_1_1Target.html#a4ad80a2155150aea112819dfd87567d1)
+  in `[target]` to the size you measure on your target in meters. Otherwise the scale is wrong. See what to measure on an
+  [Aprilgrid3](https://reprojection-calibration.github.io/feature-extraction/types_8hpp.html#a0c57be14e398df94c0b27953408a293fa05b681a3eed651526ab38cca4a291520),
+  [checkerboard](https://reprojection-calibration.github.io/feature-extraction/types_8hpp.html#a0c57be14e398df94c0b27953408a293fa6f73d5f4d7f5221408b384c63ac8b886)
+  or [circle grid](https://reprojection-calibration.github.io/feature-extraction/types_8hpp.html#a0c57be14e398df94c0b27953408a293fa062c82a0f7bedbe3a374909d1850c71a).
+* Unknown keys and sensors that are not in your data are not allowed.
+
+See the [full example](code/test_data/calibration_config.toml) and
+[all parameters](https://reprojection-calibration.github.io/reprojection/structreprojection_1_1config_1_1Config.html).
+
+### 4. Run
 
     ./building/local/run_application.sh video-file \
         --config /home/user/data/calibration_config.toml \
-        --data /home/user/data/target_capture_1.mp4 \
-        --workspace /home/user/data/
+        --data /home/user/data/recording.mp4
 
-> [!TIP]
-> If the `--workspace` argument is not provided it will default to the data's directory.
+For ROS data, replace `video-file` with `ros1` or `ros2`.
 
-This writes two files to the workspace directory:
+This writes two files next to your data. Use `--workspace` to choose another directory.
 
-1) `*.calib.toml` - The calibrated intrinsics and extrinsics
-2) `*.calib.db3` - The database with all data and results of the calibration process
+* `recording.calib.toml`: The calibrated intrinsics and extrinsics
+* `recording.calib.db3`: The database with all data and results of the calibration process
 
-## Validate the results
+To see more log output, run `export SPDLOG_LEVEL=debug` first.
 
-Open the `*.calib.db3` database in the validation tool to see how good your calibration is:
+### 5. Validate
 
-**[reprojection-labs.com/app/validation](https://www.reprojection-labs.com/app/validation)**
+Open the `.calib.db3` file at
+**[reprojection-labs.com/app/validation](https://www.reprojection-labs.com/app/validation)** to see how good your
+calibration is. The validation tool is free and open to everyone, and it will stay that way forever.
 
-The validation tool is free and open to everyone, and it will stay that way forever.
+## Calibration targets
 
-## Configuration
+Open the [target generator](https://www.reprojection-labs.com/target/aprilgrid3-standard) to show a target on a
+screen or download it for printing. It has Aprilgrid3, checkerboard and circle grid targets.
 
-Please use [calibration_config.toml](code/test_data/calibration_config.toml) as the example to build your configuration
-file from. This file is used in all integration and smoke testing which mean it stays up to date. Please adapt this to
-your data.
+We recommend Aprilgrid3. The Kalibr Aprilgrid is not supported.
 
-Remove unused sensors from the calibration file. Unused or invalid configuration keys are not permitted.
+## Help
 
-> [!IMPORTANT]
-> For the ROS applications the `sensor_name` must match the topic exactly.
+Watch the tutorials on [YouTube](https://www.youtube.com/@ReprojectionLabs), open an
+[issue](https://github.com/reprojection-calibration/reprojection/issues/new) or write an
+[email](mailto:reprojection.calibration@gmail.com).
 
-### Configuration Documentation
+## Development
 
-Please see the
-online [config docs](https://reprojection-calibration.github.io/reprojection/structreprojection_1_1config_1_1Config.html)
-for an exhaustive list of all parameters and their meaning. The `Config Status` and `Config Note` fields will help you
-translate the configuration structure into the TOML config file.
+The code is documented in the [API docs](https://reprojection-calibration.github.io/reprojection/).
 
-The following items are particularly relevant:
-
-* Supported [camera models](https://reprojection-calibration.github.io/reprojection/enums_8hpp.html#ac17721a449f03b50c739a2bc8e1766cf)
-* Supported [target types](https://reprojection-calibration.github.io/feature-extraction/types_8hpp.html#a0c57be14e398df94c0b27953408a293f)
-
-## Aprilgrid3
-
-Reprojection introduced the new and improved Aprilgrid3 target type, and does not support the legacy Kalibr Aprilgrid.
-You can find Aprilgrid3 target files here
-
-* [aprilgrid3 4x3](media/targets/aprilgrid3_4x3_v2.png)
-* [aprilgrid3 5x4](media/targets/aprilgrid3_5x4_v2.png)
-* [aprilgrid3 6x5](media/targets/aprilgrid3_6x5_v2.png)
-
-If you would like to generate other target types (i.e. checkerboard or circle grid)
-the [target generator tool](https://calib.io/pages/camera-calibration-pattern-generator)
-provided by [calib.io](https://calib.io/) is a great choice.
-
-## Tips, Tricks, and Warnings
-
-### Set the log level
-
-Before running the application execute this command in the terminal:
-
-      export SPDLOG_LEVEL=debug
-
-For a list of all log levels please see the official [spdlog](https://github.com/gabime/spdlog) documentation.
-
-## Developers
-
-Pull the git-lfs manged files - this includes a test database which has already extracted targets (used Kalibr)
-from a TUM-VIO calibration sequence.
+The test database is stored with git-lfs. Pull it before you run the tests:
 
     git lfs pull
 
@@ -140,3 +142,7 @@ The entire repository has one version, which is set in the `project()` call in
 
 To make a release, change that version and merge it to `main`. Once CI passes, it creates the matching git tag and GitHub
 release. If the version did not change, no release is created.
+
+## License
+
+Reprojection is licensed under the [AGPL-3.0](LICENSE).
