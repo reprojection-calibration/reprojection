@@ -71,7 +71,9 @@ toml::table Calibrate(toml::table const& cfg_table, ImageInputs const& image_inp
 
 void SaveToml(toml::table const& table, fs::path const& path) {
     std::ofstream file{path};
-    file << table << "\n";
+    // By default toml++ indents the sub-tables, which is not common in toml files.
+    file << toml::toml_formatter{table, toml::toml_formatter::default_flags & ~toml::format_flags::indent_sub_tables}
+         << "\n";
     // The write is buffered, so we need to close the file to see if there was an error (ex. the disk is full).
     file.close();
     if (not file) {
