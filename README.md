@@ -58,8 +58,7 @@ camera_model = "double_sphere"
 
 [target]
 type = "aprilgrid3"
-pattern_size = [5, 4] # rows, columns
-unit_dimension = 0.05 # meters, measure this on your target
+pattern_size = [5, 4]
 ```
 
 * For ROS data, `sensor_name` must match the topic exactly.
