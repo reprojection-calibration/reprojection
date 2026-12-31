@@ -29,7 +29,7 @@ class BaFixture : public ::testing::Test {
     Frames frames_;
 };
 
-TEST_F(BaFixture, TestMultiCam) {
+TEST_F(BaFixture, TestStereo) {
     // NOTE(Jack): The real meat and potatoes of this test is that we initialize the second and third cam with a non
     // zero extrinsic. We then assert that we recover the identity extrinsic after the optimization. We use fixed values
     // instead of Array6d::Random() because std::rand() differs between standard libraries, and some random starts are
@@ -40,7 +40,7 @@ TEST_F(BaFixture, TestMultiCam) {
         {AssetId{3}, camera_info_, intrinsic_, targets_, Array6d{-0.05, 0.1, -0.1, -0.1, 0.2, -0.2}, true, true},
     };
 
-    BundleAdjustment::Problem const problem{BundleAdjustment::MultiCamProblem(camera_id_, frames_, cams, 0)};
+    BundleAdjustment::Problem const problem{BundleAdjustment::StereoProblem(camera_id_, frames_, cams, 0)};
 
     auto const [result, ceres_state]{BundleAdjustment::Solve(problem, 1)};
     EXPECT_EQ(ceres_state.solver_summary.termination_type, ceres::TerminationType::CONVERGENCE);
@@ -77,8 +77,7 @@ TEST_F(BaFixture, TestMultiCam) {
 // because the optimization will likely not even execute once because the error is zero. For a real test look at the
 // next case where we add some noisy so it actually does some iterations.
 TEST_F(BaFixture, TestBundleAdjustmentBatch) {
-    auto const problem{
-        BundleAdjustment::SingleCamProblem(camera_info_, intrinsic_, targets_, frames_, true, camera_id_)};
+    auto const problem{BundleAdjustment::MonoProblem(camera_info_, intrinsic_, targets_, frames_, true, camera_id_)};
 
     auto const [result, ceres_state]{BundleAdjustment::Solve(problem, 1)};
     EXPECT_EQ(ceres_state.solver_summary.termination_type, ceres::TerminationType::CONVERGENCE);
@@ -114,7 +113,7 @@ TEST_F(BaFixture, TestNoisyBundleAdjustment) {
     }
 
     auto const problem{
-        BundleAdjustment::SingleCamProblem(camera_info_, intrinsic_, targets_, noisy_frames, true, camera_id_)};
+        BundleAdjustment::MonoProblem(camera_info_, intrinsic_, targets_, noisy_frames, true, camera_id_)};
 
     auto const [result, ceres_state]{BundleAdjustment::Solve(problem, 1)};
     EXPECT_EQ(ceres_state.solver_summary.termination_type, ceres::TerminationType::CONVERGENCE);
@@ -152,7 +151,7 @@ TEST_F(BaFixture, TestToRigState) {
     std::map<AssetId, CameraState> camera_states{{camera_id_, {intrinsic_, Array6d::Zero()}}};
     BundleAdjustment::Result data{camera_id_, frames_, camera_states};
 
-    // Single camera case - a special case where the rig_frame_asset_id is the came as the only camera state present.
+    // Mono case - a special case where the rig_frame_asset_id is the came as the only camera state present.
     auto result{ToRigState(data)};
     EXPECT_EQ(result.rig_frame_asset_id, camera_id_);
     EXPECT_EQ(std::size(result.poses), 56);
@@ -198,8 +197,7 @@ TEST_F(BaFixture, TestReprojectionError) {
     Frames const frames{{timestamp_ns, {Array6d::Zero()}}};
     TargetSamples const targets{{timestamp_ns, {{gt_pixels, gt_points}, {}}}};
 
-    auto const problem{
-        BundleAdjustment::SingleCamProblem(camera_info_, intrinsic_, targets, frames, false, camera_id_)};
+    auto const problem{BundleAdjustment::MonoProblem(camera_info_, intrinsic_, targets, frames, false, camera_id_)};
 
     auto const residuals{EvaluateResiduals(problem)};
     EXPECT_EQ(std::size(residuals), 1);

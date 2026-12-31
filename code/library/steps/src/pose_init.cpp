@@ -38,7 +38,7 @@ void PoseInit::Execute(StepId step_id, SqlitePtr const db) const {
     // here. But we are currently searching for the stable abstractions and this is where we landed, it will probably
     // change.
     BundleAdjustment::Problem const problem{
-        BundleAdjustment::SingleCamProblem(camera_info_, intrinsic_, targets_, camera_poses, {}, camera_id_)};
+        BundleAdjustment::MonoProblem(camera_info_, intrinsic_, targets_, camera_poses, {}, camera_id_)};
     auto const rig_state{ToRigState(BundleAdjustment::Result(problem))};
 
     database::RigStateInsert(db.get(), step_id, targets_id_, rig_state);

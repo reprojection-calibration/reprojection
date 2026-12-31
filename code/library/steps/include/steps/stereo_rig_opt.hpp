@@ -6,7 +6,7 @@
 #include "types/io.hpp"
 
 // TODO(Jack): One day can we just have a single bundle adjustment step that generically does a "rig" whether it is
-// single or multi-cam, I think we are not too far away.
+// mono or stereo, I think we are not too far away.
 
 namespace reprojection::steps {
 

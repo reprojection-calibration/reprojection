@@ -55,9 +55,9 @@ std::pair<BundleAdjustment::Result, CeresState> BundleAdjustment::Solve(Problem 
     return {result, ceres_state};
 }
 
-BundleAdjustment::Problem BundleAdjustment::MultiCamProblem(AssetId const& cam0_id, Frames const& cam0_poses,
-                                                            std::vector<CameraProblemInput> const& cams,
-                                                            uint64_t const approx_sync_delta_ns) {
+BundleAdjustment::Problem BundleAdjustment::StereoProblem(AssetId const& cam0_id, Frames const& cam0_poses,
+                                                          std::vector<CameraProblemInput> const& cams,
+                                                          uint64_t const approx_sync_delta_ns) {
     Problem problem{cam0_id, cam0_poses};
     for (auto const& cam_i : cams) {
         AddCamera(cam_i, approx_sync_delta_ns, problem);
@@ -67,16 +67,16 @@ BundleAdjustment::Problem BundleAdjustment::MultiCamProblem(AssetId const& cam0_
 }  // LCOV_EXCL_LINE
 
 // TODO(Jack): Refactor this to use the AddCamera method! We repeate the observation iteration which is not so nice.
-BundleAdjustment::Problem BundleAdjustment::SingleCamProblem(CameraInfo const& camera_info, Intrinsic const& intrinsic,
-                                                             TargetSamples const& targets, Frames const& frames,
-                                                             bool const optimize_intrinsic, AssetId const camera_id) {
+BundleAdjustment::Problem BundleAdjustment::MonoProblem(CameraInfo const& camera_info, Intrinsic const& intrinsic,
+                                                        TargetSamples const& targets, Frames const& frames,
+                                                        bool const optimize_intrinsic, AssetId const camera_id) {
     CameraProblemInput const cam0{
         camera_id, camera_info, intrinsic, targets, Array6d::Zero(), optimize_intrinsic, false,
     };
 
     // NOTE(Jack): Setting the sync tolerance to zero enforces exact matches only. Which considering that the frames
-    // have to come from the camera's targets makes sense!
-    return MultiCamProblem(cam0.camera_id, frames, {cam0}, 0);
+    // have to come from the camera's targets makes sense! A mono problem is just a stereo problem with one camera.
+    return StereoProblem(cam0.camera_id, frames, {cam0}, 0);
 }
 
 BundleAdjustment::Problem BundleAdjustment::SingleFrameProblem(CameraInfo const& camera_info,
@@ -86,8 +86,8 @@ BundleAdjustment::Problem BundleAdjustment::SingleFrameProblem(CameraInfo const&
     ExtractedTarget const target{bundle, {}};
     AssetId const camera_id{0};
 
-    return SingleCamProblem(camera_info, intrinsic, TargetSamples{{timestamp_ns, target}}, Frames{{timestamp_ns, pose}},
-                            optimize_intrinsic, camera_id);
+    return MonoProblem(camera_info, intrinsic, TargetSamples{{timestamp_ns, target}}, Frames{{timestamp_ns, pose}},
+                       optimize_intrinsic, camera_id);
 }
 
 // NOTE(Jack): All observations get synced to the rig_poses. This means that there might be poses that only have one

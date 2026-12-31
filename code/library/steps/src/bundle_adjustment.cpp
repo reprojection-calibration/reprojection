@@ -36,11 +36,11 @@ void BundleAdjustment::Execute(StepId step_id, SqlitePtr const db) const {
     using BundleAdjustment = optimization::BundleAdjustment;
 
     BundleAdjustment::Problem const problem{
-        BundleAdjustment::SingleCamProblem(camera_info_, {intrinsic_}, targets_, camera_poses_, true, camera_id_)};
+        BundleAdjustment::MonoProblem(camera_info_, {intrinsic_}, targets_, camera_poses_, true, camera_id_)};
     auto const [result, ceres_state]{BundleAdjustment::Solve(problem, num_threads_)};
     auto const& [rig, cameras]{result};
 
-    // TODO(Jack): See comment in ba tests about the need for a better asset id independent single camera workflow.
+    // TODO(Jack): See comment in ba tests about the need for a better asset id independent mono workflow.
     // NOTE(Jack): The database asset ids start at 1 (sql standard) so an id of zero here is somehow a sentinel value
     // that is unique and "protected".
     auto const intrinsics{cameras.at(camera_id_).intrinsic.value};

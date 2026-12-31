@@ -76,8 +76,8 @@ Hash VisualInertialOpt::CacheKey() const {
 }
 
 void VisualInertialOpt::Execute(StepId step_id, SqlitePtr const db) const {
-    auto const problem{VisualInertial::MultiCamProblem(cam0_id_, *spline_, extrinsic_imu_rig_.se3_a_b, gravity_,
-                                                       ba_input_, imu_data_)};
+    auto const problem{
+        VisualInertial::RigProblem(cam0_id_, *spline_, extrinsic_imu_rig_.se3_a_b, gravity_, ba_input_, imu_data_)};
     auto const [result, ceres_state]{optimization::VisualInertial::Solve(problem, num_threads_)};
 
     // TODO(Jack): Add a to_json() for the vi result.

@@ -56,7 +56,7 @@ void StereoRigOpt::Execute(StepId step_id, SqlitePtr const db) const {
     using BundleAdjustment = optimization::BundleAdjustment;
 
     BundleAdjustment::Problem const problem{
-        BundleAdjustment::MultiCamProblem(cam0_id_, rig_poses_, ba_input_, approx_sync_delta_ns_)};
+        BundleAdjustment::StereoProblem(cam0_id_, rig_poses_, ba_input_, approx_sync_delta_ns_)};
     auto const [result, ceres_state]{BundleAdjustment::Solve(problem, num_threads_)};
 
     database::RigStateInsert(db.get(), step_id, cam_target_ids_.at(cam0_id_), ToRigState(result));

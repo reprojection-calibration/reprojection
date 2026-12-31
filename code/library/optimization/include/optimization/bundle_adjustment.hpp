@@ -49,12 +49,11 @@ struct BundleAdjustment {
 
     static std::pair<Result, CeresState> Solve(Problem const& problem, int num_threads);
 
-    static Problem MultiCamProblem(AssetId const& cam0_id, Frames const& cam0_poses,
-                                   std::vector<CameraProblemInput> const& cams, uint64_t approx_sync_delta_ns);
+    static Problem StereoProblem(AssetId const& cam0_id, Frames const& cam0_poses,
+                                 std::vector<CameraProblemInput> const& cams, uint64_t approx_sync_delta_ns);
 
-    static Problem SingleCamProblem(CameraInfo const& camera_info, Intrinsic const& intrinsic,
-                                    TargetSamples const& targets, Frames const& frames, bool optimize_intrinsic,
-                                    AssetId camera_id);
+    static Problem MonoProblem(CameraInfo const& camera_info, Intrinsic const& intrinsic, TargetSamples const& targets,
+                               Frames const& frames, bool optimize_intrinsic, AssetId camera_id);
 
     // Single frame override - used for pnp nonlinear refinement of the DLT estimate.
     static Problem SingleFrameProblem(CameraInfo const& camera_info, Intrinsic const& intrinsic, Bundle const& bundle,

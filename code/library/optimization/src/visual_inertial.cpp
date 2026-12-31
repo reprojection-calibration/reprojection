@@ -106,10 +106,10 @@ std::pair<VisualInertial::Result, CeresState> VisualInertial::Solve(Problem cons
     return {result, ceres_state};
 }
 
-VisualInertial::Problem VisualInertial::MultiCamProblem(AssetId const& cam0_id, spline::Se3Spline const& rig_spline,
-                                                        Array6d const& se3_imu_rig, Vector3d const& gravity_w,
-                                                        std::vector<CameraProblemInput> const& cams,
-                                                        ImuSamples const& imu_data) {
+VisualInertial::Problem VisualInertial::RigProblem(AssetId const& cam0_id, spline::Se3Spline const& rig_spline,
+                                                   Array6d const& se3_imu_rig, Vector3d const& gravity_w,
+                                                   std::vector<CameraProblemInput> const& cams,
+                                                   ImuSamples const& imu_data) {
     Problem problem{cam0_id, rig_spline, se3_imu_rig, gravity_w, imu_data};
     for (auto const& cam_i : cams) {
         AddCamera(cam_i, problem);
@@ -118,18 +118,17 @@ VisualInertial::Problem VisualInertial::MultiCamProblem(AssetId const& cam0_id, 
     return problem;
 }  // LCOV_EXCL_LINE
 
-VisualInertial::Problem VisualInertial::SingleCamProblem(CameraInfo const& camera_info, Intrinsic const& intrinsic,
-                                                         TargetSamples const& targets,
-                                                         spline::Se3Spline const& rig_spline,
-                                                         Array6d const& se3_imu_rig, Vector3d const& gravity_w,
-                                                         AssetId const camera_id, ImuSamples const& imu_data) {
+VisualInertial::Problem VisualInertial::MonoProblem(CameraInfo const& camera_info, Intrinsic const& intrinsic,
+                                                    TargetSamples const& targets, spline::Se3Spline const& rig_spline,
+                                                    Array6d const& se3_imu_rig, Vector3d const& gravity_w,
+                                                    AssetId const camera_id, ImuSamples const& imu_data) {
     // NOTE(Jack): For the visual inertial extrinsic optimization we already have the intrinsic and cam extrinsic
     // results so we do not need to optimize these further.
     CameraProblemInput const cam0{
         camera_id, camera_info, intrinsic, targets, Array6d::Zero(), false, false,
     };
 
-    return MultiCamProblem(cam0.camera_id, rig_spline, se3_imu_rig, gravity_w, {cam0}, imu_data);
+    return RigProblem(cam0.camera_id, rig_spline, se3_imu_rig, gravity_w, {cam0}, imu_data);
 }
 
 void VisualInertial::AddCamera(CameraProblemInput const& cam, Problem& problem) {
