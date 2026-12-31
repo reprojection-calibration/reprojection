@@ -54,6 +54,11 @@ void WorkflowAssetsReplace(sqlite3* db, WorkflowId workflow_id, std::vector<Asse
 void WorkflowStepUpsert(sqlite3* db, WorkflowId workflow_id, StepId step_id, StepType step_type,
                         std::vector<AssetId> const& asset_ids);
 
+// NOTE(Jack): This is how you find the result of a workflow. Do not use the latest step (i.e. the highest step id) of a
+// type instead, because a step loaded from the cache can be older than a step that belongs to another workflow.
+std::expected<StepId, std::string> WorkflowStepSelect(sqlite3* db, WorkflowId workflow_id, StepType step_type,
+                                                      std::vector<AssetId> const& asset_ids);
+
 // TODO(Jack): The semantics of this step method are so different from the others that we should probably not use
 // the same name. bool: was this a cache hit?
 std::pair<StepId, CacheStatus> GetOrCreateStep(sqlite3* db, StepType type, Hash const& cache_key);
