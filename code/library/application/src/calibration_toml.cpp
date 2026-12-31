@@ -19,7 +19,7 @@ StepId LastStep(steps::CalibrationContext const& context, SqlitePtr const db) {
     std::vector<AssetId> asset_ids{context.assets.AllCameras()};
 
     // WARN(Jack): It is important that the step type here remains the "final" step for each workflow type. If that
-    // changes than this needs to change.
+    // changes then this needs to change.
     StepType type{StepType::BundleAdjustment};
     if (context.workflow_type == WorkflowType::Stereo) {
         type = StepType::StereoRigOpt;
