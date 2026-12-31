@@ -11,10 +11,15 @@ namespace reprojection::application {
 
 namespace {
 
-// Every step writes its full result, therefore the last step of a workflow has all of its intrinsics and extrinsics.
+// NOTE(Jack): Every step has the full intrinsic and extrinsic that needs to be exported, even if for example that value
+// was held constant in that step, or for any other reason.
+// TODO(Jack): We need to decide what/if we keep constant anything. Keeping things constant might violate some
+// assumptions about how things need to be optimized jointly.
 StepId LastStep(steps::CalibrationContext const& context, SqlitePtr const db) {
     std::vector<AssetId> asset_ids{context.assets.AllCameras()};
 
+    // WARN(Jack): It is important that the step type here remains the "final" step for each workflow type. If that
+    // changes than this needs to change.
     StepType type{StepType::BundleAdjustment};
     if (context.workflow_type == WorkflowType::Stereo) {
         type = StepType::StereoRigOpt;

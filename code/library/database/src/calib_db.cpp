@@ -159,7 +159,8 @@ std::expected<StepId, std::string> WorkflowStepSelect(sqlite3* const db, Workflo
     std::string const type{ToString(step_type)};
     std::string const signature{AssetGroupSignature(asset_ids)};
 
-    // NOTE(Jack): A workflow only has a handful of steps, so we filter here instead of adding another sql query.
+    // TODO(Jack): Instead of manually filtering here we could add an sql query that does it itself. But for not this
+    // works.
     std::optional<StepId> step_id;
     ExecuteQuery(db, sql_statements::workflow_steps_select_all, nullptr, [&](sqlite3_stmt* const stmt) {
         auto const text{[stmt](int const col) {

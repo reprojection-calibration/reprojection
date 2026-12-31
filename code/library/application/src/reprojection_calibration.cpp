@@ -22,7 +22,9 @@ namespace {
 
 auto const log{logging::Get("application")};
 
-// Every configured sensor needs data. We check this before anything is written to the database.
+// Basically asserts that every configured sensor has the required data inputs. If this is not satisfied we should end
+// the execution. It is a strict policy but it lets us then work more comfortably later without so many
+// checks/conditional logic.
 void CheckSensorData(Sensors const& sensors, ImageInputs const& image_inputs,
                      std::optional<ImuInput> const& imu_input) {
     std::vector<std::string> missing;
