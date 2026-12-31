@@ -40,7 +40,10 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
     // NOTE(Jack): We arbitrarily choose the first camera as the reference camera. This is an open point!
     auto const& cam0{cam_stages.front()};
 
+    // NOTE(Jack): The configured sensors decide which stages we run, not the workflow type, because a visual-inertial
+    // workflow with multiple cameras also needs the stereo stage.
     bool const is_stereo{std::size(context.assets.cameras) > 1};
+    bool const has_imu{context.assets.imu.has_value()};
 
     // NOTE(Jack): The step which has the final extrinsics of all cameras. For one camera that is its bundle adjustment,
     // which writes the identity, and for multiple cameras it is the stereo optimization.
@@ -66,7 +69,7 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
     // TODO(Jack): Find a way to get this to run in a unit test! I think we could do this with the data generation
     // functions we have!
     // LCOV_EXCL_START
-    if (context.workflow_type == WorkflowType::VisualInertial) {
+    if (has_imu) {
         auto const imu_id{context.assets.imu->id};
         // WARN(Jack): Again hardcoding here that the first camera is the reference camera!
         log->info(logging::ToOneLineJson(
