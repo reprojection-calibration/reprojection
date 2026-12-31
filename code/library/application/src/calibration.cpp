@@ -32,9 +32,6 @@ auto const log{logging::Get("application")};
 
 toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs const& image_inputs,
                            std::optional<ImuInput> const& imu_input, SqlitePtr const db) {
-    log->info(logging::ToOneLineJson(
-        {{"workflow", ToString(context.workflow_type)}, {"workflow_id", context.workflow_id.value}}));
-
     // Only one target is allowed.
     steps::TargetInfoStep const target_info{context.assets.target.id, context.assets.target.config};
     StepId const target_info_id{RunStep<steps::TargetInfoStep>(context.workflow_id, target_info, db)};

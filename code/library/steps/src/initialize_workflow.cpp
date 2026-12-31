@@ -38,6 +38,7 @@ CalibrationContext CreateCalibrationContext(config::Config::Application const& a
     InsertAssetGroups(assets, db);
     WorkflowType const workflow_type{ToWorkflowType(assets)};
     WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), workflow_type, assets.All())};
+    log->info(logging::ToOneLineJson({{"workflow", ToString(workflow_type)}, {"workflow_id", workflow_id.value}}));
 
     return {application, assets, workflow_type, workflow_id};
 }
