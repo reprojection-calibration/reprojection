@@ -1,14 +1,13 @@
 #include "optimization/bundle_adjustment.hpp"
 
-#include "calibration/calibration_utils.hpp"
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "steps/bundle_adjustment.hpp"
+#include "types/value_or_throw.hpp"
 
 #include "result_writer.hpp"
-#include "utilities.hpp"
 
 namespace reprojection::steps {
 

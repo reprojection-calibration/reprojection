@@ -1,6 +1,6 @@
 # Reprojection Library
 
-A C++ library for calibrating cameras and IMUs with a calibration target. It supports monocular, stereo and
+A C++ library for calibrating cameras and IMUs with a calibration target. It supports mono, stereo and
 visual-inertial calibration.
 
 This documentation is for developers who want to use the library in their own code. If you want to calibrate your

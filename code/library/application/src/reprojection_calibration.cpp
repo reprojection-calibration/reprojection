@@ -11,6 +11,7 @@
 #include "steps/feature_extraction.hpp"
 #include "steps/imu_data_loading.hpp"
 #include "steps/target_info.hpp"
+#include "types/value_or_throw.hpp"
 
 #include "calibration.hpp"
 #include "io.hpp"
@@ -91,18 +92,6 @@ void Calibrate(AppArgs const& args, ImageInputs const& image_inputs, std::option
     SaveToml(calib_result, args.toml_path);
 
     std::cout << "The future is calibrated!\n";
-}
-
-// TODO(Jack): This is copy and pasted directly from `steps/src/utilities.hpp`. We should either put the method in a
-// common public header or rethink our use of the low level database level functions in the high level calibration
-// function below.
-template <typename T>
-T ValueOrThrow(std::expected<T, std::string> const& result) {
-    if (not result) {
-        throw std::runtime_error(result.error());  // LCOV_EXCL_LINE
-    }
-
-    return *result;
 }
 
 // TODO(Jack): Location! Does this belong here? Do we manually do a comparison like this anywhere else?

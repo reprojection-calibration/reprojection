@@ -5,9 +5,9 @@
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "optimization/visual_inertial.hpp"
+#include "types/value_or_throw.hpp"
 
 #include "result_writer.hpp"
-#include "utilities.hpp"
 
 namespace reprojection::steps {
 

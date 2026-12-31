@@ -8,9 +8,9 @@
 #include "optimization/visual_inertial.hpp"
 #include "spline/se3_spline.hpp"
 #include "spline/spline_init.hpp"
+#include "types/value_or_throw.hpp"
 
 #include "result_writer.hpp"
-#include "utilities.hpp"
 
 namespace reprojection::steps {
 

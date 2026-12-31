@@ -24,9 +24,9 @@ class VisualInertialOptFixture : public StepTestFixture {
         imu_id_ = context_.assets.imu->id;  // Unprotected optional access!
         std::tie(imu_data_id_, spline_id_) = InsertImuSetup(cam_id_);
 
-        // NOTE(Jack): We need to insert both the imu-cam and cam-cam extrinsic. In a real application one of these
-        // usually comes from the stereo init and another from the inertial init but here we just put them both under
-        // the same step id.
+        // NOTE(Jack): We need to insert both the visual-inertial and stereo extrinsic. In a real application one of
+        // these usually comes from the stereo init and another from the inertial init but here we just put them both
+        // under the same step id.
         extrinsic_init_id_ = InsertImuCamExtrinsic(imu_id_, cam_id_);
         database::StepCacheKeyUpdate(db_.get(), extrinsic_init_id_, "");
         InsertExtrinsic(cam_id_, cam_id_);

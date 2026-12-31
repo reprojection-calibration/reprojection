@@ -5,6 +5,7 @@
 
 #include "database/calib_db.hpp"
 #include "geometry/lie.hpp"
+#include "types/value_or_throw.hpp"
 
 namespace reprojection::application {
 
@@ -22,13 +23,13 @@ StepId LastStep(steps::CalibrationContext const& context, SqlitePtr const db) {
         asset_ids.push_back(context.assets.imu->id);
     }
 
-    return database::WorkflowStepSelect(db.get(), context.workflow_id, type, asset_ids).value();
+    return ValueOrThrow(database::WorkflowStepSelect(db.get(), context.workflow_id, type, asset_ids));
 }
 
 toml::table IntrinsicToml(Asset<config::Config::Camera> const& camera, StepId const camera_info_id,
                           StepId const step_id, SqlitePtr const db) {
-    CameraInfo const camera_info{database::CameraInfoSelect(db.get(), camera_info_id, camera.id).value()};
-    Intrinsic const intrinsic{database::IntrinsicSelect(db.get(), step_id, camera.id).value()};
+    CameraInfo const camera_info{ValueOrThrow(database::CameraInfoSelect(db.get(), camera_info_id, camera.id))};
+    Intrinsic const intrinsic{ValueOrThrow(database::IntrinsicSelect(db.get(), step_id, camera.id))};
 
     toml::array intrinsics;
     for (double const value : intrinsic.value) {
@@ -46,7 +47,7 @@ toml::table IntrinsicToml(Asset<config::Config::Camera> const& camera, StepId co
 template <typename T>
 toml::table ExtrinsicToml(StepId const step_id, Asset<T> const& sensor_a, Asset<config::Config::Camera> const& sensor_b,
                           SqlitePtr const db) {
-    Extrinsic const extrinsic{database::ExtrinsicSelect(db.get(), step_id, sensor_a.id, sensor_b.id).value()};
+    Extrinsic const extrinsic{ValueOrThrow(database::ExtrinsicSelect(db.get(), step_id, sensor_a.id, sensor_b.id))};
     Eigen::Matrix4d const tf_a_b{geometry::Exp(Vector6d{extrinsic.se3_a_b.matrix()}).matrix()};
 
     toml::array rows;
@@ -72,8 +73,8 @@ toml::table CalibrationToml(steps::CalibrationContext const& context, SqlitePtr 
     // WARN(Jack): Hardcoded importance of the first camera! All extrinsics are relative to it.
     auto const& cam0{cameras.front()};
     for (size_t i{0}; i < std::size(cameras); ++i) {
-        StepId const camera_info_id{
-            database::WorkflowStepSelect(db.get(), context.workflow_id, StepType::CameraInfo, {cameras[i].id}).value()};
+        StepId const camera_info_id{ValueOrThrow(
+            database::WorkflowStepSelect(db.get(), context.workflow_id, StepType::CameraInfo, {cameras[i].id}))};
         workflow.insert(std::format("cam{}", i), IntrinsicToml(cameras[i], camera_info_id, step_id, db));
 
         if (i > 0) {

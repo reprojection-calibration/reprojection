@@ -44,7 +44,7 @@ TEST(OptimizationCostFunctions, TestRigidBodyAngularVelocityCreate) {
     ceres::CostFunction const* const cost_function{RigidBodyAngularVelocity::Create(omega_imu, 0, 1)};
 
     EXPECT_EQ(std::size(cost_function->parameter_block_sizes()), 5);
-    EXPECT_EQ(cost_function->parameter_block_sizes()[0], 6);  // cam-imu extrinsic tf
+    EXPECT_EQ(cost_function->parameter_block_sizes()[0], 6);  // visual-inertial extrinsic tf
     EXPECT_EQ(cost_function->parameter_block_sizes()[1], 6);  // control point 1
     EXPECT_EQ(cost_function->parameter_block_sizes()[2], 6);  // control point 2
     EXPECT_EQ(cost_function->parameter_block_sizes()[3], 6);  // control point 3
