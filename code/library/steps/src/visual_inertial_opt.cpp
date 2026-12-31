@@ -99,7 +99,20 @@ void VisualInertialOpt::Execute(StepId step_id, SqlitePtr const db) const {
 
     // TODO(Jack): One day if we adopt a spline optimization Result type we can add a transform function to RigState
     // here like we do for the regular bundle adjustment.
-    transforms::RigState const rig_state{cam0_id_, ba_problem.rig.frames, transforms::Extrinsics{{extrinsic_imu_rig}}};
+    // NOTE(Jack): The camera intrinsics and extrinsics are constant here, but every step writes its full result so that
+    // it can be used alone.
+    std::vector<Extrinsic> extrinsics{extrinsic_imu_rig};
+    for (auto const& camera : ba_input_) {
+        auto const& state{result.camera_states.at(camera.camera_id)};
+        database::IntrinsicInsert(db.get(), step_id, camera.camera_id, camera.camera_info.camera_model,
+                                  {state.intrinsic.value});
+
+        // The identity extrinsic of the reference camera is added by RigStateInsert().
+        if (camera.camera_id != cam0_id_) {
+            extrinsics.push_back({camera.camera_id, cam0_id_, state.extrinsic});  // LCOV_EXCL_LINE
+        }
+    }
+    transforms::RigState const rig_state{cam0_id_, ba_problem.rig.frames, transforms::Extrinsics{extrinsics}};
     database::RigStateInsert(db.get(), step_id, cam_target_ids_.at(cam0_id_), rig_state);
     database::ReprojectionErrorsInsert(db.get(), step_id, cam_target_ids_, residuals);
 

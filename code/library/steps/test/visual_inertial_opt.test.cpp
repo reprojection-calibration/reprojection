@@ -55,6 +55,8 @@ TEST_F(VisualInertialOptFixture, TestVisualInertialOptStepRunner) {
     auto const result2{database::GravitySelect(db_.get(), step_id)};
     ASSERT_TRUE(result2.has_value());
     EXPECT_NEAR(result2->norm(), kGravity, 1e-3);
+
+    EXPECT_TRUE(database::IntrinsicSelect(db_.get(), step_id, cam_id_).has_value());
 }
 
 TEST_F(VisualInertialOptFixture, TestVisualInertialOptStep) {

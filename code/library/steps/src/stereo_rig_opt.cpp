@@ -60,6 +60,11 @@ void StereoRigOpt::Execute(StepId step_id, SqlitePtr const db) const {
     auto const [result, ceres_state]{BundleAdjustment::Solve(problem, num_threads_)};
 
     database::RigStateInsert(db.get(), step_id, cam_target_ids_.at(cam0_id_), ToRigState(result));
+    // NOTE(Jack): The intrinsics are constant here, but every step writes its full result so that it can be used alone.
+    for (auto const& camera : ba_input_) {
+        database::IntrinsicInsert(db.get(), step_id, camera.camera_id, camera.camera_info.camera_model,
+                                  {result.camera_states.at(camera.camera_id).intrinsic.value});
+    }
 
     BundleAdjustment::Problem const optimized_problem{problem, result.rig.frames, result.camera_states};
     auto const errors{EvaluateResiduals(optimized_problem)};
