@@ -46,6 +46,7 @@ TEST_F(SplineInitFixture, TestSplineInitStep) {
 
     auto const result{database::ControlPointsSelect(db_.get(), step_id, cam_.asset_id)};
     EXPECT_EQ(std::size(result), 3978);
+    EXPECT_TRUE(database::IntrinsicSelect(db_.get(), step_id, cam_.asset_id).has_value());
 
     auto const result2{database::SplineInfoSelect(db_.get(), step_id, cam_.asset_id)};
     ASSERT_TRUE(result2.has_value());

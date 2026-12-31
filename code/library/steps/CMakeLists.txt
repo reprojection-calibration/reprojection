@@ -16,6 +16,7 @@ set(SRC_FILES
         src/initialize_workflow.cpp
         src/intrinsic_init.cpp
         src/pose_init.cpp
+        src/result_writer.cpp
         src/spline_init.cpp
         src/stereo_rig_init.cpp
         src/stereo_rig_opt.cpp

@@ -9,6 +9,7 @@
 #include "spline/se3_spline.hpp"
 #include "spline/spline_init.hpp"
 
+#include "result_writer.hpp"
 #include "utilities.hpp"
 
 namespace reprojection::steps {
@@ -66,11 +67,7 @@ void SplineInit::Execute(StepId const step_id, SqlitePtr const db) const {
     // db/logging functions.
     auto const vi_problem{optimization::VisualInertial::MonoProblem(camera_info_, intrinsic_, targets_, spline,
                                                                     Array6d::Zero(), Array3d::Zero(), camera_id_, {})};
-    auto const ba_problem{optimization::ConvertProblem(vi_problem)};
-    auto const residuals{optimization::EvaluateResiduals(ba_problem)};
-
-    database::CameraPosesInsert(db.get(), step_id, targets_id_, camera_id_, ba_problem.rig.frames);
-    database::ReprojectionErrorsInsert(db.get(), step_id, {{camera_id_, targets_id_}}, residuals);
+    WriteRigResult(db, step_id, {{camera_id_, targets_id_}}, optimization::ConvertProblem(vi_problem));
 }
 
 }  // namespace reprojection::steps
