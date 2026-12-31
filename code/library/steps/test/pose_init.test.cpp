@@ -46,4 +46,5 @@ TEST_F(PoseInitFixture, TestPoseInitStep) {
 
     auto const result{database::CameraPosesSelect(db_.get(), step_id, camera_id_)};
     EXPECT_EQ(std::size(result), 7);
+    EXPECT_TRUE(database::IntrinsicSelect(db_.get(), step_id, camera_id_).has_value());
 }

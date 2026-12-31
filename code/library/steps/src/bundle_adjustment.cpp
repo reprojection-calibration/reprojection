@@ -1,13 +1,13 @@
 #include "optimization/bundle_adjustment.hpp"
 
-#include "calibration/calibration_utils.hpp"
 #include "database/calib_db.hpp"
 #include "hashing/hashing.hpp"
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "steps/bundle_adjustment.hpp"
+#include "types/value_or_throw.hpp"
 
-#include "utilities.hpp"
+#include "result_writer.hpp"
 
 namespace reprojection::steps {
 
@@ -36,24 +36,12 @@ void BundleAdjustment::Execute(StepId step_id, SqlitePtr const db) const {
     using BundleAdjustment = optimization::BundleAdjustment;
 
     BundleAdjustment::Problem const problem{
-        BundleAdjustment::SingleCamProblem(camera_info_, {intrinsic_}, targets_, camera_poses_, true, camera_id_)};
+        BundleAdjustment::MonoProblem(camera_info_, {intrinsic_}, targets_, camera_poses_, true, camera_id_)};
     auto const [result, ceres_state]{BundleAdjustment::Solve(problem, num_threads_)};
-    auto const& [rig, cameras]{result};
 
-    // TODO(Jack): See comment in ba tests about the need for a better asset id independent single camera workflow.
-    // NOTE(Jack): The database asset ids start at 1 (sql standard) so an id of zero here is somehow a sentinel value
-    // that is unique and "protected".
-    auto const intrinsics{cameras.at(camera_id_).intrinsic.value};
-
-    database::RigStateInsert(db.get(), step_id, targets_id_, ToRigState(result));
-    database::IntrinsicInsert(db.get(), step_id, camera_id_, camera_info_.camera_model, {intrinsics});
-
-    // Diagnostic output
-    // NOTE(Jack): Here we update the problem with the optimized rig poses and camera states before we evaluate the
-    // reprojection error.
-    BundleAdjustment::Problem const optimized_problem{problem, rig.frames, cameras};
-    auto const errors{EvaluateResiduals(optimized_problem)};
-    database::ReprojectionErrorsInsert(db.get(), step_id, {{camera_id_, targets_id_}}, errors);
+    // NOTE(Jack): Here we update the problem with the optimized rig poses and camera states before we write it.
+    BundleAdjustment::Problem const optimized_problem{problem, result.rig.frames, result.camera_states};
+    WriteRigResult(db, step_id, {{camera_id_, targets_id_}}, optimized_problem);
 
     log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id}, {{"problem", problem}}));
     log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id},

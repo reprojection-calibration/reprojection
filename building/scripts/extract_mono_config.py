@@ -3,7 +3,7 @@ import tomllib
 
 import tomli_w
 
-# NOTE(Jack): We need this script for now because our video-file-app only supports monocular camera calibration
+# NOTE(Jack): We need this script for now because our video-file-app only supports mono calibration
 # (01.09.2026). Therefore, we process the default config to remove the second camera and imu. This lets us keep the
 # of the CI pipeline consistent across all the applications.
 

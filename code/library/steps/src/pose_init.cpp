@@ -7,8 +7,9 @@
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "optimization/bundle_adjustment.hpp"
+#include "types/value_or_throw.hpp"
 
-#include "utilities.hpp"
+#include "result_writer.hpp"
 
 namespace reprojection::steps {
 
@@ -34,16 +35,9 @@ void PoseInit::Execute(StepId step_id, SqlitePtr const db) const {
 
     Frames const camera_poses{calibration::PoseInitialization(camera_info_, targets_, intrinsic_)};
 
-    // TODO(Jack): It is a little crazy how we go from Ba::Problem to Ba::Result to RigState for the output and logging
-    // here. But we are currently searching for the stable abstractions and this is where we landed, it will probably
-    // change.
     BundleAdjustment::Problem const problem{
-        BundleAdjustment::SingleCamProblem(camera_info_, intrinsic_, targets_, camera_poses, {}, camera_id_)};
-    auto const rig_state{ToRigState(BundleAdjustment::Result(problem))};
-
-    database::RigStateInsert(db.get(), step_id, targets_id_, rig_state);
-    auto const errors{EvaluateResiduals(problem)};
-    database::ReprojectionErrorsInsert(db.get(), step_id, {{camera_id_, targets_id_}}, errors);
+        BundleAdjustment::MonoProblem(camera_info_, intrinsic_, targets_, camera_poses, {}, camera_id_)};
+    WriteRigResult(db, step_id, {{camera_id_, targets_id_}}, problem);
 
     // TODO(Jack): That we log the problem here is a little confusing as it is not really a problem but a result, but I
     // think it gives all the information the user could possibly want. But I think there exists a better naming or

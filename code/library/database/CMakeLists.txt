@@ -58,6 +58,7 @@ set(SQL_FILES
         workflow_assets_delete.sql
         workflow_assets_insert.sql
         workflow_assets_table.sql
+        workflow_steps_select_all.sql
         workflow_steps_table.sql
         workflow_steps_upsert.sql
         workflows_insert.sql

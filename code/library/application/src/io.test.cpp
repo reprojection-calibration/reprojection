@@ -91,7 +91,7 @@ TEST(ApplicationIO, TestOpen) {
 }
 
 TEST(ApplicationIO, TestSaveToml) {
-    toml::table const table{{"workflow1", toml::table{{"type", "cam"}}}};
+    toml::table const table{{"workflow1", toml::table{{"type", "mono"}}}};
 
     TemporaryFile const file{".toml"};
     application::SaveToml(table, file.Path());

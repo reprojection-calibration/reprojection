@@ -61,6 +61,8 @@ TEST_F(StereoRigOptFixture, TestStereoRigOptRunner) {
         EXPECT_NEAR(result->se3_a_b.sum(), 0, 1e-12);  // Identity!
         EXPECT_EQ(result->frame_a, cam.asset_id);
         EXPECT_EQ(result->frame_b, cam0_);
+
+        EXPECT_TRUE(database::IntrinsicSelect(db_.get(), step_id, cam.asset_id).has_value());
     }
 }
 

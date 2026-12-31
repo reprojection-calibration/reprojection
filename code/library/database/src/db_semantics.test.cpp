@@ -32,11 +32,11 @@ TEST(DatabaseDbSemantics, TestWorkflowInsertThenRead) {
     AssetGroupInsert(db.get(), assets);
     std::string const signature{AssetGroupSignature(assets)};
 
-    EXPECT_FALSE(ReadWorkflowId(db.get(), WorkflowType::Cam, signature).has_value());
+    EXPECT_FALSE(ReadWorkflowId(db.get(), WorkflowType::Mono, signature).has_value());
 
-    WorkflowId const id{InsertWorkflowId(db.get(), WorkflowType::Cam, signature)};
-    EXPECT_EQ(ReadWorkflowId(db.get(), WorkflowType::Cam, signature), id);
-    EXPECT_FALSE(ReadWorkflowId(db.get(), WorkflowType::Cam, "unknown_signature").has_value());
+    WorkflowId const id{InsertWorkflowId(db.get(), WorkflowType::Mono, signature)};
+    EXPECT_EQ(ReadWorkflowId(db.get(), WorkflowType::Mono, signature), id);
+    EXPECT_FALSE(ReadWorkflowId(db.get(), WorkflowType::Mono, "unknown_signature").has_value());
 }
 
 TEST(DatabaseDbSemantics, TestStepInsertThenReadByCacheKey) {

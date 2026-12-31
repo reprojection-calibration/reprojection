@@ -7,8 +7,7 @@
 #include "hashing/hashing.hpp"
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
-
-#include "utilities.hpp"
+#include "types/value_or_throw.hpp"
 
 namespace reprojection::steps {
 

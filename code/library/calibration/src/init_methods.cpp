@@ -61,8 +61,8 @@ std::optional<ArrayXd> InitializeIntrinsics(CameraModel const camera_model, std:
         // Do a bundle adjustment with the intrinsics constant and calculate the mean residual. Our hope is that the
         // intrinsic which will be the best initialization for the full optimization will produce the lowest mean
         // residual here on a subset of targets.
-        auto const problem{optimization::BundleAdjustment::SingleCamProblem(camera_info, intrinsics_i, target_subset,
-                                                                            initial_poses, false, AssetId{0})};
+        auto const problem{optimization::BundleAdjustment::MonoProblem(camera_info, intrinsics_i, target_subset,
+                                                                       initial_poses, false, AssetId{0})};
         auto const [_, ceres_state]{optimization::BundleAdjustment::Solve(problem, num_threads)};
 
         double const mean_residual{ceres_state.solver_summary.final_cost / ceres_state.solver_summary.num_residuals};

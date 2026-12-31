@@ -5,8 +5,9 @@
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "optimization/bundle_adjustment.hpp"
+#include "types/value_or_throw.hpp"
 
-#include "utilities.hpp"
+#include "result_writer.hpp"
 
 namespace reprojection::steps {
 
@@ -56,14 +57,11 @@ void StereoRigOpt::Execute(StepId step_id, SqlitePtr const db) const {
     using BundleAdjustment = optimization::BundleAdjustment;
 
     BundleAdjustment::Problem const problem{
-        BundleAdjustment::MultiCamProblem(cam0_id_, rig_poses_, ba_input_, approx_sync_delta_ns_)};
+        BundleAdjustment::StereoProblem(cam0_id_, rig_poses_, ba_input_, approx_sync_delta_ns_)};
     auto const [result, ceres_state]{BundleAdjustment::Solve(problem, num_threads_)};
 
-    database::RigStateInsert(db.get(), step_id, cam_target_ids_.at(cam0_id_), ToRigState(result));
-
     BundleAdjustment::Problem const optimized_problem{problem, result.rig.frames, result.camera_states};
-    auto const errors{EvaluateResiduals(optimized_problem)};
-    database::ReprojectionErrorsInsert(db.get(), step_id, cam_target_ids_, errors);
+    WriteRigResult(db, step_id, cam_target_ids_, optimized_problem);
 
     log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id}, {{"problem", problem}}));
     log->info(logging::ToOneLineJson(StepLogInfo{Type(), step_id},

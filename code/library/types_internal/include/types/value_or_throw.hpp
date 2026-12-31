@@ -1,6 +1,10 @@
 #pragma once
 
-namespace reprojection::steps {
+#include <expected>
+#include <stdexcept>
+#include <string>
+
+namespace reprojection {
 
 template <typename T>
 T ValueOrThrow(std::expected<T, std::string> const& result) {
@@ -11,4 +15,4 @@ T ValueOrThrow(std::expected<T, std::string> const& result) {
     return *result;
 }
 
-}  // namespace reprojection::steps
+}  // namespace reprojection

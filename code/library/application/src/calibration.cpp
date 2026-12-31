@@ -1,7 +1,5 @@
 #include "calibration.hpp"
 
-#include <ranges>
-
 #include "config/config_parse.hpp"
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
@@ -42,16 +40,16 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
     // NOTE(Jack): We arbitrarily choose the first camera as the reference camera. This is an open point!
     auto const& cam0{cam_stages.front()};
 
-    std::vector<ExtrinsicResult> extrinsics;
+    // NOTE(Jack): The configured sensors decide which stages we run, not the workflow type, because a visual-inertial
+    // workflow with multiple cameras also needs the stereo stage.
+    bool const is_stereo{std::size(context.assets.cameras) > 1};
+    bool const has_imu{context.assets.imu.has_value()};
 
-    bool const is_multicam{std::size(context.assets.cameras) > 1};
-
-    // ERROR(Jack): What happens if it's a mono-camera setup and the stereo_rig_opt_id is never set??? We need to handle
-    // the identity case better! We currently handle this manually in VisualInertialOpt() but that solution does not
-    // scale!
-    StepId stereo_rig_opt_id{-1};
-    if (is_multicam) {
-        log->info(logging::ToOneLineJson({{"stage", "multi_cam"}, {"assets", context.assets.cameras}}));
+    // NOTE(Jack): The step which has the final extrinsics of all cameras. For one camera that is its bundle adjustment,
+    // which writes the identity, and for multiple cameras it is the stereo optimization.
+    StepId cam_extrinsics_id{cam0.bundle_adjustment_id};
+    if (is_stereo) {
+        log->info(logging::ToOneLineJson({{"stage", "stereo"}, {"assets", context.assets.cameras}}));
 
         steps::StereoRigInit const stereo_rig_init{cam0.asset_id, context.application.approx_sync_delta_ns, cam_stages,
                                                    db};
@@ -63,25 +61,19 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
                                                  context.application.threads,
                                                  context.application.approx_sync_delta_ns,
                                                  db};
-        stereo_rig_opt_id = RunStep<steps::StereoRigOpt>(context.workflow_id, stereo_rig_opt, db);
+        cam_extrinsics_id = RunStep<steps::StereoRigOpt>(context.workflow_id, stereo_rig_opt, db);
 
-        for (auto const& cam_i : cam_stages | std::views::drop(1)) {
-            // cppcheck-suppress useStlAlgorithm
-            extrinsics.push_back({stereo_rig_opt_id, cam_i.asset_id, cam0.asset_id});
-        }
-
-        // TODO(Jack): Should we be using the rig poses here for the cam-imu extrinsic calibration? I think so.
+        // TODO(Jack): Should we be using the rig poses here for the visual-inertial extrinsic calibration? I think so.
     }
 
     // TODO(Jack): Find a way to get this to run in a unit test! I think we could do this with the data generation
     // functions we have!
     // LCOV_EXCL_START
-    bool const has_imu{context.assets.imu.has_value() && imu_input.has_value()};
     if (has_imu) {
         auto const imu_id{context.assets.imu->id};
         // WARN(Jack): Again hardcoding here that the first camera is the reference camera!
         log->info(logging::ToOneLineJson(
-            {{"stage", "cam_imu"},
+            {{"stage", "visual_inertial"},
              {"assets", logging::Json::array({context.assets.cameras.front(), *context.assets.imu})}}));
 
         steps::ImuDataLoading const imu_data_loading_step{imu_id, imu_input->signature, imu_input->source};
@@ -100,23 +92,21 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
                                               cam_stages,
                                               spline_init_id,
                                               vi_init_id,
-                                              stereo_rig_opt_id,
+                                              cam_extrinsics_id,
                                               context.application.threads,
                                               db};
-        StepId const vi_opt_id{steps::RunStep<steps::VisualInertialOpt>(context.workflow_id, vi_opt, db)};
-
-        extrinsics.push_back({vi_opt_id, imu_id, cam0.asset_id});
+        steps::RunStep<steps::VisualInertialOpt>(context.workflow_id, vi_opt, db);
     }
     // LCOV_EXCL_STOP
 
-    return CalibrationToml(context, cam_stages, extrinsics, db);
+    return CalibrationToml(context, db);
 }
 
 std::vector<CamStageIds> CamStages(steps::CalibrationContext const& context, StepId const& target_info_id,
                                    ImageInputs const& image_inputs, SqlitePtr const db) {
     std::vector<CamStageIds> camera_calibrations;
     for (auto const& camera : context.assets.cameras) {
-        log->info(logging::ToOneLineJson({{"stage", "single_cam"}, {"asset", camera}}));
+        log->info(logging::ToOneLineJson({{"stage", "mono"}, {"asset", camera}}));
 
         // NOTE(Jack): The first image in the sampler will get used by the camera info step, and be written to the
         // database as a reference image. I believe that this image is then gone from the image sampler and will not

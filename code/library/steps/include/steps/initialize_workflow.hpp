@@ -41,6 +41,7 @@ struct CalibrationAssets {
 struct CalibrationContext {
     config::Config::Application application;
     CalibrationAssets assets;
+    WorkflowType workflow_type;
     WorkflowId workflow_id;
 };
 

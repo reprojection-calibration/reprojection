@@ -21,7 +21,7 @@ void InitializeCalibDb(sqlite3* db);
 
 // TODO(Jack): An "asset group" is a unique and still unfinished idea within the calibration database idea. The basic
 // motivation came from us needing to disambiguate steps and workflows among themselves. In any given database we might
-// want multiple different workflows of the same type (i.e.  mono cam or stereo cam-cam or cam-imu calibration) but for
+// want multiple different workflows of the same type (i.e. mono, stereo or visual-inertial calibration) but for
 // different sets of sensors. If we only typed the workflows based on their type then we would only be allowed one of
 // each workflow type - not good! For steps we also want to be able to have multiple types of each step within each
 // workflow. For example in a stereo calibration we will have at least two image loading steps, where each step is
@@ -53,6 +53,9 @@ void WorkflowAssetsReplace(sqlite3* db, WorkflowId workflow_id, std::vector<Asse
 
 void WorkflowStepUpsert(sqlite3* db, WorkflowId workflow_id, StepId step_id, StepType step_type,
                         std::vector<AssetId> const& asset_ids);
+
+std::expected<StepId, std::string> WorkflowStepSelect(sqlite3* db, WorkflowId workflow_id, StepType step_type,
+                                                      std::vector<AssetId> const& asset_ids);
 
 // TODO(Jack): The semantics of this step method are so different from the others that we should probably not use
 // the same name. bool: was this a cache hit?

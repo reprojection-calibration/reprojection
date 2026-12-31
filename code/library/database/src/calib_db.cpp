@@ -154,6 +154,33 @@ void WorkflowStepUpsert(sqlite3* const db, WorkflowId const workflow_id, StepId 
     ExecuteStatement(sql_statements::workflow_steps_upsert, binder, db);
 }
 
+std::expected<StepId, std::string> WorkflowStepSelect(sqlite3* const db, WorkflowId const workflow_id,
+                                                      StepType const step_type, std::vector<AssetId> const& asset_ids) {
+    std::string const type{ToString(step_type)};
+    std::string const signature{AssetGroupSignature(asset_ids)};
+
+    // TODO(Jack): Instead of manually filtering here we could add an sql query that does it itself. But for now this
+    // works.
+    std::optional<StepId> step_id;
+    ExecuteQuery(db, sql_statements::workflow_steps_select_all, nullptr, [&](sqlite3_stmt* const stmt) {
+        auto const text{[stmt](int const col) {
+            return std::string_view{reinterpret_cast<char const*>(sqlite3_column_text(stmt, col))};
+        }};
+
+        if (sqlite3_column_int64(stmt, 0) == workflow_id.value and text(2) == type and text(3) == signature) {
+            step_id = StepId{sqlite3_column_int64(stmt, 1)};
+        }
+    });
+
+    if (step_id) {
+        return *step_id;
+    } else {
+        return std::unexpected(
+            std::format("{{'database::': '{}', 'workflow_id': {}, 'step_type': '{}', 'asset_group_signature': '{}'}}",
+                        "WorkflowStepSelect", workflow_id.value, type, signature));
+    }
+}
+
 // TODO(Jack): The semantics are confusing because while the cache_key is passed here it is never written into the
 // step, it is only used to check for a cache hit or not. To actually write the cache key to the db you need to call
 // StepCacheKeyUpdate.

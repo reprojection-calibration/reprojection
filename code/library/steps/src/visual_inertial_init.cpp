@@ -6,8 +6,7 @@
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "optimization/visual_inertial.hpp"
-
-#include "utilities.hpp"
+#include "types/value_or_throw.hpp"
 
 namespace reprojection::steps {
 
@@ -38,8 +37,8 @@ void VisualInertialInit::Execute(StepId const step_id, SqlitePtr const db) const
 
     // TODO(Jack): We should log these diagnostics like we did for the bundle adjustment!
     auto const [aa_imu_co, ceres_state]{rotation_result};
-    // NOTE(Jack): In the cam-imu extrinsic initialization process we can only initialize the rotation so we just set
-    // the translation to zero. If someone has an idea how to initialize the translation do tell!
+    // NOTE(Jack): In the visual-inertial extrinsic initialization process we can only initialize the rotation so we
+    // just set the translation to zero. If someone has an idea how to initialize the translation do tell!
     Array6d const tf_imu_co{aa_imu_co(0), aa_imu_co(1), aa_imu_co(2), 0, 0, 0};
     Extrinsic const extrinsic{imu_id_, cam_id_, tf_imu_co};
 

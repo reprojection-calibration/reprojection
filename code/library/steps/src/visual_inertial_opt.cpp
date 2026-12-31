@@ -5,8 +5,9 @@
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
 #include "optimization/visual_inertial.hpp"
+#include "types/value_or_throw.hpp"
 
-#include "utilities.hpp"
+#include "result_writer.hpp"
 
 namespace reprojection::steps {
 
@@ -20,7 +21,7 @@ using VisualInertial = optimization::VisualInertial;
 
 VisualInertialOpt::VisualInertialOpt(AssetId const imu_id, StepId const imu_data_id, AssetId const cam0_id,
                                      std::vector<CamStageIds> const& cams, StepId const spline_id,
-                                     StepId const vi_extrinsic_init_id, StepId const stereo_rig_opt_id,
+                                     StepId const vi_extrinsic_init_id, StepId const cam_extrinsics_id,
                                      int const num_threads, SqlitePtr const db)
     : imu_id_{imu_id},
       imu_data_id_{imu_data_id},
@@ -43,18 +44,8 @@ VisualInertialOpt::VisualInertialOpt(AssetId const imu_id, StepId const imu_data
         auto const intrinsic{
             ValueOrThrow(database::IntrinsicSelect(db.get(), cam_i.bundle_adjustment_id, cam_i.asset_id))};
         auto const targets{database::TargetsSelect(db.get(), cam_i.targets_id, cam_i.asset_id)};
-
-        // WARN(Jack): This is a super hack! What this does is protect us against the monocular camera case where the
-        // 'stereo_rig_opt_id' is not actually initialized. We need a better programmatic way to deal with this. This
-        // hack here does not scale or cover the case one day when we actually support rig/cam0 non-identity extrinsics.
-        Extrinsic extrinsic;
-        if (cam_i.asset_id == cam0_id_) {
-            extrinsic = Extrinsic(cam_i.asset_id, cam0_id_, Array6d::Zero());
-        } else {
-            // LCOV_EXCL_START
-            extrinsic = ValueOrThrow(database::ExtrinsicSelect(db.get(), stereo_rig_opt_id, cam_i.asset_id, cam0_id_));
-            // LCOV_EXCL_STOP
-        }
+        auto const extrinsic{
+            ValueOrThrow(database::ExtrinsicSelect(db.get(), cam_extrinsics_id, cam_i.asset_id, cam0_id_))};
 
         ba_input_.emplace_back(
             CameraProblemInput{cam_i.asset_id, camera_info, intrinsic, targets, extrinsic.se3_a_b, false, false});
@@ -76,8 +67,8 @@ Hash VisualInertialOpt::CacheKey() const {
 }
 
 void VisualInertialOpt::Execute(StepId step_id, SqlitePtr const db) const {
-    auto const problem{VisualInertial::MultiCamProblem(cam0_id_, *spline_, extrinsic_imu_rig_.se3_a_b, gravity_,
-                                                       ba_input_, imu_data_)};
+    auto const problem{
+        VisualInertial::RigProblem(cam0_id_, *spline_, extrinsic_imu_rig_.se3_a_b, gravity_, ba_input_, imu_data_)};
     auto const [result, ceres_state]{optimization::VisualInertial::Solve(problem, num_threads_)};
 
     // TODO(Jack): Add a to_json() for the vi result.
@@ -92,16 +83,8 @@ void VisualInertialOpt::Execute(StepId step_id, SqlitePtr const db) const {
     database::ControlPointsInsert(db.get(), step_id, cam0_id_, result.rig.spline.ControlPoints());
     database::GravityInsert(db.get(), step_id, result.inertial_state.gravity_w);
 
-    // Diagnostic output - reprojection errors
     VisualInertial::Problem const optimized_problem{problem, result.rig, result.inertial_state, result.camera_states};
-    auto const ba_problem{optimization::ConvertProblem(optimized_problem)};
-    auto const residuals{optimization::EvaluateResiduals(ba_problem)};
-
-    // TODO(Jack): One day if we adopt a spline optimization Result type we can add a transform function to RigState
-    // here like we do for the regular bundle adjustment.
-    transforms::RigState const rig_state{cam0_id_, ba_problem.rig.frames, transforms::Extrinsics{{extrinsic_imu_rig}}};
-    database::RigStateInsert(db.get(), step_id, cam_target_ids_.at(cam0_id_), rig_state);
-    database::ReprojectionErrorsInsert(db.get(), step_id, cam_target_ids_, residuals);
+    WriteRigResult(db, step_id, cam_target_ids_, optimization::ConvertProblem(optimized_problem), extrinsic_imu_rig);
 
     // Diagnostic output - imu errors
     ImuErrors const imu_errors{optimization::EvaluateImuError(imu_data_, extrinsic_imu_rig,

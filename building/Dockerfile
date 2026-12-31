@@ -238,13 +238,13 @@ COPY code/test_data/dataset-calib-imu4_512_16.calib.db3 /data/video_file/dataset
 COPY code/test_data/calibration_config.toml /data/ros1/calibration_config.toml
 COPY code/test_data/calibration_config.toml /data/ros2/calibration_config.toml
 
-# NOTE(Jack): The video file application only support the monocular workflow so we need to remove the second camera and
+# NOTE(Jack): The video file application only support the mono workflow so we need to remove the second camera and
 # imu from the config!
-ARG EXTRACT_MONOCULAR_CONFIG=building/scripts/extract_monocular_config.py
-RUN --mount=type=bind,source=${EXTRACT_MONOCULAR_CONFIG},target=/temporary/${EXTRACT_MONOCULAR_CONFIG} \
+ARG EXTRACT_MONO_CONFIG=building/scripts/extract_mono_config.py
+RUN --mount=type=bind,source=${EXTRACT_MONO_CONFIG},target=/temporary/${EXTRACT_MONO_CONFIG} \
     --mount=type=bind,source=code/test_data/calibration_config.toml,target=/temporary/code/test_data/calibration_config.toml \
     pip install tomli-w && \
-    python3 /temporary/${EXTRACT_MONOCULAR_CONFIG} \
+    python3 /temporary/${EXTRACT_MONO_CONFIG} \
       /temporary/code/test_data/calibration_config.toml \
       /data/video_file/calibration_config.toml
 
@@ -253,7 +253,7 @@ RUN --mount=type=bind,source=${EXTRACT_MONOCULAR_CONFIG},target=/temporary/${EXT
 # means there is no reason to duplicate the process here. Is there any nice way to eliminate the duplication here that
 # is worth our time and effort?
 # NOTE(Jack): We do not update the /cam1 cache key for the video-file data because as of today (1.9.2026) we only
-# support monocular camera calibration.
+# support mono calibration.
 ARG UPDATE_FEATURE_EXTRACTION_CACHE=building/scripts/update_feature_extraction_cache_key.py
 RUN --mount=type=bind,source=${UPDATE_FEATURE_EXTRACTION_CACHE},target=/temporary/${UPDATE_FEATURE_EXTRACTION_CACHE} \
     python3 /temporary/${UPDATE_FEATURE_EXTRACTION_CACHE}  \
@@ -272,7 +272,7 @@ RUN --mount=type=bind,source=${UPDATE_FEATURE_EXTRACTION_CACHE},target=/temporar
 # NOTE(Jack): We remove the imu data table because we can actually load that data from the ROS bags during the test. By
 # removing it and then letting the app reload it it removes one additional cache key we need to keep track of and write
 # to the database. We do not remove it from the video-file dataset because it is never there in the first place! The
-# video file app only does monocular camera calibration.
+# video file app only does mono calibration.
 ARG REMOVE_IMU_TABLE_DATA=building/scripts/remove_imu_table_data.py
 RUN --mount=type=bind,source=${REMOVE_IMU_TABLE_DATA},target=/temporary/${REMOVE_IMU_TABLE_DATA} \
     python3 /temporary/${REMOVE_IMU_TABLE_DATA}  \

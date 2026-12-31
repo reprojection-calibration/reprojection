@@ -6,15 +6,43 @@
 
 #include "config/config_parse.hpp"
 #include "database/calib_db.hpp"
+#include "logging/logging.hpp"
 #include "steps/camera_info.hpp"
 #include "steps/feature_extraction.hpp"
 #include "steps/imu_data_loading.hpp"
 #include "steps/target_info.hpp"
+#include "types/value_or_throw.hpp"
 
 #include "calibration.hpp"
 #include "io.hpp"
 
 namespace reprojection::application {
+
+namespace {
+
+auto const log{logging::Get("application")};
+
+// Basically asserts that every configured sensor has the required data inputs. If this is not satisfied we should end
+// the execution. It is a strict policy but it lets us then work more comfortably later without so many
+// checks/conditional logic.
+void CheckSensorData(Sensors const& sensors, ImageInputs const& image_inputs,
+                     std::optional<ImuInput> const& imu_input) {
+    std::vector<std::string> missing;
+    std::ranges::copy_if(sensors.camera_names, std::back_inserter(missing),
+                         [&image_inputs](auto const& name) { return not image_inputs.contains(name); });
+    if (sensors.imu_name and not imu_input) {
+        missing.push_back(*sensors.imu_name);
+    }
+
+    if (not std::empty(missing)) {
+        auto const error{
+            logging::ToOneLineJson({{"msg", "No data provided for configured sensors"}, {"sensors", missing}})};
+        log->error(error);
+        throw std::runtime_error(error);
+    }
+}
+
+}  // namespace
 
 std::optional<AppArgs> ParseArgs(int const argc, char const* const argv[]) {
     auto const paths{ParseCommandLineInput(argc, argv)};
@@ -58,24 +86,14 @@ Sensors ParseSensors(toml::table const& cfg_table) {
 }
 
 void Calibrate(AppArgs const& args, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input) {
+    CheckSensorData(ParseSensors(args.config), image_inputs, imu_input);
+
     steps::CalibrationContext const context{steps::InitializeCalibration(args.config, args.db)};
 
     toml::table const calib_result{RunCalibration(context, image_inputs, imu_input, args.db)};
     SaveToml(calib_result, args.toml_path);
 
     std::cout << "The future is calibrated!\n";
-}
-
-// TODO(Jack): This is copy and pasted directly from `steps/src/utilities.hpp`. We should either put the method in a
-// common public header or rethink our use of the low level database level functions in the high level calibration
-// function below.
-template <typename T>
-T ValueOrThrow(std::expected<T, std::string> const& result) {
-    if (not result) {
-        throw std::runtime_error(result.error());  // LCOV_EXCL_LINE
-    }
-
-    return *result;
 }
 
 // TODO(Jack): Location! Does this belong here? Do we manually do a comparison like this anywhere else?

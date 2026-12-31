@@ -18,7 +18,7 @@ There are two ways to use it:
 |-----------------------------|------------------------------------------------------------|----------------------------------------|
 | Setup                       | None                                                       | Linux and Docker                       |
 | Input                       | ROS1, ROS2, MCAP, webcam or live robot                     | ROS1, ROS2, video file or image folder |
-| Monocular calibration       | Yes                                                        | Yes                                    |
+| Mono calibration            | Yes                                                        | Yes                                    |
 | Stereo calibration          | Yes                                                        | Yes, with ROS data                     |
 | Visual-inertial calibration | Not yet                                                    | Yes, with ROS data                     |
 

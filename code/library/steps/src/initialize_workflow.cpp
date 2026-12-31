@@ -12,7 +12,19 @@ namespace {
 
 auto const log{logging::Get("steps")};
 
+// NOTE(Jack): The configured sensors decide which workflow we run. A visual-inertial calibration can have one or more
+// cameras.
+WorkflowType ToWorkflowType(CalibrationAssets const& assets) {
+    if (assets.imu.has_value()) {
+        return WorkflowType::VisualInertial;
+    } else if (std::size(assets.cameras) > 1) {
+        return WorkflowType::Stereo;
+    } else {
+        return WorkflowType::Mono;
+    }
 }
+
+}  // namespace
 
 CalibrationContext InitializeCalibration(toml::table const& cfg_table, SqlitePtr const db) {
     config::Config const config{config::Config::Parse(cfg_table)};
@@ -24,9 +36,11 @@ CalibrationContext InitializeCalibration(toml::table const& cfg_table, SqlitePtr
 CalibrationContext CreateCalibrationContext(config::Config::Application const& application,
                                             CalibrationAssets const& assets, SqlitePtr const db) {
     InsertAssetGroups(assets, db);
-    WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::Cam, assets.All())};
+    WorkflowType const workflow_type{ToWorkflowType(assets)};
+    WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), workflow_type, assets.All())};
+    log->info(logging::ToOneLineJson({{"workflow", ToString(workflow_type)}, {"workflow_id", workflow_id.value}}));
 
-    return {application, assets, workflow_id};
+    return {application, assets, workflow_type, workflow_id};
 }
 
 CalibrationAssets CreateCalibrationAssets(config::Config const& cfg, SqlitePtr const db) {
@@ -66,7 +80,7 @@ void InsertAssetGroups(CalibrationAssets const& assets, SqlitePtr const db) {
         database::AssetGroupInsert(db.get(), {asset_id});
     }
 
-    // Add the entire camera group and all camera pairs - used in cam-cam extrinsic initialization (at minimum).
+    // Add the entire camera group and all camera pairs - used in stereo extrinsic initialization (at minimum).
     database::AssetGroupInsert(db.get(), assets.AllCameras());
     for (auto const& camera_id_b : assets.cameras | std::views::drop(1)) {
         // WARN(Jack): Hardcoded importance of the first camera!

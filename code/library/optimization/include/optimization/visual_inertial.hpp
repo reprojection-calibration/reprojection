@@ -53,15 +53,15 @@ struct VisualInertial {
 
     static std::pair<Result, CeresState> Solve(Problem const& problem, int num_threads);
 
+    // NOTE(Jack): This is not called StereoProblem because the visual-inertial calibration also uses it for one camera.
     // TODO(Jack): Unit test!
-    static Problem MultiCamProblem(AssetId const& cam0_id, spline::Se3Spline const& rig_spline,
-                                   Array6d const& se3_imu_rig, Vector3d const& gravity_w,
-                                   std::vector<CameraProblemInput> const& cams, ImuSamples const& imu_data);
+    static Problem RigProblem(AssetId const& cam0_id, spline::Se3Spline const& rig_spline, Array6d const& se3_imu_rig,
+                              Vector3d const& gravity_w, std::vector<CameraProblemInput> const& cams,
+                              ImuSamples const& imu_data);
 
-    static Problem SingleCamProblem(CameraInfo const& camera_info, Intrinsic const& intrinsic,
-                                    TargetSamples const& targets, spline::Se3Spline const& rig_spline,
-                                    Array6d const& se3_imu_rig, Vector3d const& gravity_w, AssetId camera_id,
-                                    ImuSamples const& imu_data);
+    static Problem MonoProblem(CameraInfo const& camera_info, Intrinsic const& intrinsic, TargetSamples const& targets,
+                               spline::Se3Spline const& rig_spline, Array6d const& se3_imu_rig,
+                               Vector3d const& gravity_w, AssetId camera_id, ImuSamples const& imu_data);
 
    private:
     static void AddCamera(CameraProblemInput const& cam, Problem& problem);
