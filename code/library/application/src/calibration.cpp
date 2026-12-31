@@ -1,7 +1,5 @@
 #include "calibration.hpp"
 
-#include <ranges>
-
 #include "config/config_parse.hpp"
 #include "logging/json.hpp"
 #include "logging/logging.hpp"
@@ -42,8 +40,6 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
     // NOTE(Jack): We arbitrarily choose the first camera as the reference camera. This is an open point!
     auto const& cam0{cam_stages.front()};
 
-    std::vector<ExtrinsicResult> extrinsics;
-
     bool const is_stereo{std::size(context.assets.cameras) > 1};
 
     // ERROR(Jack): What happens if it's a mono setup and the stereo_rig_opt_id is never set??? We need to handle
@@ -64,11 +60,6 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
                                                  context.application.approx_sync_delta_ns,
                                                  db};
         stereo_rig_opt_id = RunStep<steps::StereoRigOpt>(context.workflow_id, stereo_rig_opt, db);
-
-        for (auto const& cam_i : cam_stages | std::views::drop(1)) {
-            // cppcheck-suppress useStlAlgorithm
-            extrinsics.push_back({stereo_rig_opt_id, cam_i.asset_id, cam0.asset_id});
-        }
 
         // TODO(Jack): Should we be using the rig poses here for the visual-inertial extrinsic calibration? I think so.
     }
@@ -102,13 +93,11 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
                                               stereo_rig_opt_id,
                                               context.application.threads,
                                               db};
-        StepId const vi_opt_id{steps::RunStep<steps::VisualInertialOpt>(context.workflow_id, vi_opt, db)};
-
-        extrinsics.push_back({vi_opt_id, imu_id, cam0.asset_id});
+        steps::RunStep<steps::VisualInertialOpt>(context.workflow_id, vi_opt, db);
     }
     // LCOV_EXCL_STOP
 
-    return CalibrationToml(context, cam_stages, extrinsics, db);
+    return CalibrationToml(context, db);
 }
 
 std::vector<CamStageIds> CamStages(steps::CalibrationContext const& context, StepId const& target_info_id,

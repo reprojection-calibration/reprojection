@@ -1,8 +1,7 @@
 #include "calibration_toml.hpp"
 
 #include <format>
-#include <map>
-#include <string>
+#include <vector>
 
 #include "database/calib_db.hpp"
 #include "geometry/lie.hpp"
@@ -11,14 +10,25 @@ namespace reprojection::application {
 
 namespace {
 
-toml::table IntrinsicToml(Asset<config::Config::Camera> const& camera, CamStageIds const& cam_stage,
-                          SqlitePtr const db) {
-    CameraInfo const camera_info{
-        database::CameraInfoSelect(db.get(), cam_stage.camera_info_id, cam_stage.asset_id).value()};
-    // NOTE(Jack): The bundle adjustment is the last step that optimizes the intrinsics in every workflow. The stereo
-    // and visual-inertial optimizations keep them constant. If that ever changes we need to load them from those steps.
-    Intrinsic const intrinsic{
-        database::IntrinsicSelect(db.get(), cam_stage.bundle_adjustment_id, cam_stage.asset_id).value()};
+// Every step writes its full result, therefore the last step of a workflow has all of its intrinsics and extrinsics.
+StepId LastStep(steps::CalibrationContext const& context, SqlitePtr const db) {
+    std::vector<AssetId> asset_ids{context.assets.AllCameras()};
+
+    StepType type{StepType::BundleAdjustment};
+    if (context.workflow_type == WorkflowType::Stereo) {
+        type = StepType::StereoRigOpt;
+    } else if (context.workflow_type == WorkflowType::VisualInertial) {
+        type = StepType::VisualInertialOpt;
+        asset_ids.push_back(context.assets.imu->id);
+    }
+
+    return database::WorkflowStepSelect(db.get(), context.workflow_id, type, asset_ids).value();
+}
+
+toml::table IntrinsicToml(Asset<config::Config::Camera> const& camera, StepId const camera_info_id,
+                          StepId const step_id, SqlitePtr const db) {
+    CameraInfo const camera_info{database::CameraInfoSelect(db.get(), camera_info_id, camera.id).value()};
+    Intrinsic const intrinsic{database::IntrinsicSelect(db.get(), step_id, camera.id).value()};
 
     toml::array intrinsics;
     for (double const value : intrinsic.value) {
@@ -33,10 +43,10 @@ toml::table IntrinsicToml(Asset<config::Config::Camera> const& camera, CamStageI
                                                   static_cast<int64_t>(camera_info.bounds.u_max)}}};
 }
 
-toml::table ExtrinsicToml(ExtrinsicResult const& result, std::map<AssetId, std::string> const& sensor_names,
+template <typename T>
+toml::table ExtrinsicToml(StepId const step_id, Asset<T> const& sensor_a, Asset<config::Config::Camera> const& sensor_b,
                           SqlitePtr const db) {
-    Extrinsic const extrinsic{
-        database::ExtrinsicSelect(db.get(), result.step_id, result.frame_a, result.frame_b).value()};
+    Extrinsic const extrinsic{database::ExtrinsicSelect(db.get(), step_id, sensor_a.id, sensor_b.id).value()};
     Eigen::Matrix4d const tf_a_b{geometry::Exp(Vector6d{extrinsic.se3_a_b.matrix()}).matrix()};
 
     toml::array rows;
@@ -45,31 +55,34 @@ toml::table ExtrinsicToml(ExtrinsicResult const& result, std::map<AssetId, std::
         rows.push_back(toml::array{row(0), row(1), row(2), row(3)});
     }
 
-    return toml::table{{"step_id", result.step_id.value},
-                       {"frame_a", sensor_names.at(result.frame_a)},
-                       {"frame_b", sensor_names.at(result.frame_b)},
+    return toml::table{{"step_id", step_id.value},
+                       {"frame_a", sensor_a.config.sensor_name},
+                       {"frame_b", sensor_b.config.sensor_name},
                        {"tf_a_b", rows}};
 }
 
 }  // namespace
 
-toml::table CalibrationToml(steps::CalibrationContext const& context, std::vector<CamStageIds> const& cam_stages,
-                            std::vector<ExtrinsicResult> const& extrinsics, SqlitePtr const db) {
-    std::map<AssetId, std::string> sensor_names;
-    if (context.assets.imu) {
-        sensor_names.emplace(context.assets.imu->id, context.assets.imu->config.sensor_name);
-    }
+toml::table CalibrationToml(steps::CalibrationContext const& context, SqlitePtr const db) {
+    auto const& [cameras, _, imu]{context.assets};
+    StepId const step_id{LastStep(context, db)};
 
     toml::table workflow{{"type", ToString(context.workflow_type)}};
 
-    for (size_t i{0}; i < std::size(cam_stages); ++i) {
-        auto const& camera{context.assets.cameras[i]};
-        sensor_names.emplace(camera.id, camera.config.sensor_name);
-        workflow.insert(std::format("cam{}", i), IntrinsicToml(camera, cam_stages[i], db));
+    // WARN(Jack): Hardcoded importance of the first camera! All extrinsics are relative to it.
+    auto const& cam0{cameras.front()};
+    for (size_t i{0}; i < std::size(cameras); ++i) {
+        StepId const camera_info_id{
+            database::WorkflowStepSelect(db.get(), context.workflow_id, StepType::CameraInfo, {cameras[i].id}).value()};
+        workflow.insert(std::format("cam{}", i), IntrinsicToml(cameras[i], camera_info_id, step_id, db));
+
+        if (i > 0) {
+            workflow.insert(std::format("extrinsic{}", i - 1), ExtrinsicToml(step_id, cameras[i], cam0, db));
+        }
     }
 
-    for (size_t i{0}; i < std::size(extrinsics); ++i) {
-        workflow.insert(std::format("extrinsic{}", i), ExtrinsicToml(extrinsics[i], sensor_names, db));
+    if (imu) {
+        workflow.insert(std::format("extrinsic{}", std::size(cameras) - 1), ExtrinsicToml(step_id, *imu, cam0, db));
     }
 
     return toml::table{{std::format("workflow{}", context.workflow_id.value), workflow}};
