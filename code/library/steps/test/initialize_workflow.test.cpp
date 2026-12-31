@@ -21,6 +21,20 @@ TEST(ApplicationInitializeWorkflow, TestHappyPath) {
     EXPECT_EQ(result.workflow_id.value, 1);
 }
 
+TEST(ApplicationInitializeWorkflow, TestWorkflowType) {
+    auto db{database::OpenCalibDb(":memory:", true)};
+    toml::table cfg_table{toml::parse(testing_utilities::calibration_config)};
+
+    // The test configuration has two cameras and an imu, which we remove one after the other.
+    EXPECT_EQ(steps::InitializeCalibration(cfg_table, db).workflow_type, WorkflowType::VisualInertial);
+
+    cfg_table.erase("imu");
+    EXPECT_EQ(steps::InitializeCalibration(cfg_table, db).workflow_type, WorkflowType::Stereo);
+
+    cfg_table.erase("cam1");
+    EXPECT_EQ(steps::InitializeCalibration(cfg_table, db).workflow_type, WorkflowType::Mono);
+}
+
 TEST(ApplicationInitializeWorkflow, TestCreateCalibrationAssets) {
     toml::table const table{toml::parse(testing_utilities::calibration_config)};
     config::Config const parsed_cfg{config::Config::Parse(table)};

@@ -60,9 +60,17 @@ TEST(ApplicationReprojectionCalibration, TestParseSensors) {
     EXPECT_EQ(*sensors.imu_name, "/imu0");
 }
 
+TEST(ApplicationReprojectionCalibration, TestCalibrateMissingImuInput) {
+    auto db{database::OpenCalibDb(":memory:", true)};
+    application::AppArgs const args{"", toml::parse(testing_utilities::calibration_config), db, ""};
+
+    EXPECT_THROW(application::Calibrate(args, {}, std::nullopt), std::runtime_error);
+}
+
 TEST(ApplicationReprojectionCalibration, TestCalibrate) {
     toml::table cfg_table{toml::parse(testing_utilities::calibration_config)};
     cfg_table["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
+    cfg_table.erase("imu");
 
     auto db{database::OpenCalibDb(":memory:", true)};
     steps::CalibrationContext const context{steps::InitializeCalibration(cfg_table, db)};
@@ -94,8 +102,9 @@ TEST(ApplicationReprojectionCalibration, TestCalibrate) {
     application::AppArgs const args{"", cfg_table, db, toml_file.Path()};
     application::Calibrate(args, image_inputs, std::nullopt);
     toml::table const result{toml::parse_file(toml_file.Path().string())};
-    // Two cameras and the extrinsic between them, as there is no IMU data.
+    // Two cameras and the extrinsic between them, as there is no IMU configured.
     auto const workflow{result["workflow1"]};
+    EXPECT_EQ(workflow["type"], "stereo");
     EXPECT_TRUE(workflow["cam0"].is_table());
     EXPECT_TRUE(workflow["cam1"].is_table());
     EXPECT_EQ(workflow["extrinsic0"]["frame_a"], "/cam1/image_raw");
@@ -111,10 +120,6 @@ TEST(ApplicationReprojectionCalibration, TestCalibrateFromFeatures) {
     toml::table cfg_table{toml::parse(testing_utilities::calibration_config)};
     cfg_table["cam1"].as_table()->insert_or_assign("camera_model", "pinhole");
 
-    // ERROR(Jack): The "pre feature extracted" calibration function treats the IMU configuration differently. If the
-    // IMU is in the configuration then it expects an IMU calibration te be doable. This is different than the basic
-    // calibration function which requires both the configuration and IMU source to be available. Therefore, we remove
-    // the IMU config from the table here so it does not trigger that path.
     // TODO(Jack): Add IMU data to both calibration tests so we can run that part too!
     cfg_table.erase("imu");
 

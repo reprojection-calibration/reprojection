@@ -1,6 +1,8 @@
 #include "calibration.hpp"
 
+#include <format>
 #include <ranges>
+#include <stdexcept>
 
 #include "config/config_parse.hpp"
 #include "logging/json.hpp"
@@ -32,6 +34,14 @@ auto const log{logging::Get("application")};
 
 toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs const& image_inputs,
                            std::optional<ImuInput> const& imu_input, SqlitePtr const db) {
+    log->info(logging::ToOneLineJson(
+        {{"workflow", ToString(context.workflow_type)}, {"workflow_id", context.workflow_id.value}}));
+
+    if (context.workflow_type == WorkflowType::VisualInertial and not imu_input.has_value()) {
+        throw std::runtime_error(
+            std::format("No IMU input provided for configured sensor '{}'.", context.assets.imu->config.sensor_name));
+    }
+
     // Only one target is allowed.
     steps::TargetInfoStep const target_info{context.assets.target.id, context.assets.target.config};
     StepId const target_info_id{RunStep<steps::TargetInfoStep>(context.workflow_id, target_info, db)};
@@ -76,8 +86,7 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
     // TODO(Jack): Find a way to get this to run in a unit test! I think we could do this with the data generation
     // functions we have!
     // LCOV_EXCL_START
-    bool const has_imu{context.assets.imu.has_value() && imu_input.has_value()};
-    if (has_imu) {
+    if (context.workflow_type == WorkflowType::VisualInertial) {
         auto const imu_id{context.assets.imu->id};
         // WARN(Jack): Again hardcoding here that the first camera is the reference camera!
         log->info(logging::ToOneLineJson(

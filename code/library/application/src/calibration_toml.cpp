@@ -15,9 +15,8 @@ toml::table IntrinsicToml(Asset<config::Config::Camera> const& camera, CamStageI
                           SqlitePtr const db) {
     CameraInfo const camera_info{
         database::CameraInfoSelect(db.get(), cam_stage.camera_info_id, cam_stage.asset_id).value()};
-    // WARN(Jack): here we are hardcoding the use of the bundle adjustment step, this might not be the correct long term
-    // solution. Ideally we should take the value from the last full optimization point, either the stereo calibration,
-    // or the visual inertial calibration.
+    // NOTE(Jack): The bundle adjustment is the last step that optimizes the intrinsics in every workflow. The stereo
+    // and visual-inertial optimizations keep them constant. If that ever changes we need to load them from those steps.
     Intrinsic const intrinsic{
         database::IntrinsicSelect(db.get(), cam_stage.bundle_adjustment_id, cam_stage.asset_id).value()};
 
@@ -61,8 +60,7 @@ toml::table CalibrationToml(steps::CalibrationContext const& context, std::vecto
         sensor_names.emplace(context.assets.imu->id, context.assets.imu->config.sensor_name);
     }
 
-    // ERROR(Jack): All calibrations currently use the same workflow type, see steps::CreateCalibrationContext().
-    toml::table workflow{{"type", ToString(WorkflowType::Mono)}};
+    toml::table workflow{{"type", ToString(context.workflow_type)}};
 
     for (size_t i{0}; i < std::size(cam_stages); ++i) {
         auto const& camera{context.assets.cameras[i]};
