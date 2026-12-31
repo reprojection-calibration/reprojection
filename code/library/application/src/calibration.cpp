@@ -1,8 +1,6 @@
 #include "calibration.hpp"
 
-#include <format>
 #include <ranges>
-#include <stdexcept>
 
 #include "config/config_parse.hpp"
 #include "logging/json.hpp"
@@ -36,11 +34,6 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
                            std::optional<ImuInput> const& imu_input, SqlitePtr const db) {
     log->info(logging::ToOneLineJson(
         {{"workflow", ToString(context.workflow_type)}, {"workflow_id", context.workflow_id.value}}));
-
-    if (context.workflow_type == WorkflowType::VisualInertial and not imu_input.has_value()) {
-        throw std::runtime_error(
-            std::format("No IMU input provided for configured sensor '{}'.", context.assets.imu->config.sensor_name));
-    }
 
     // Only one target is allowed.
     steps::TargetInfoStep const target_info{context.assets.target.id, context.assets.target.config};

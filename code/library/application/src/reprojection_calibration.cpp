@@ -6,6 +6,7 @@
 
 #include "config/config_parse.hpp"
 #include "database/calib_db.hpp"
+#include "logging/logging.hpp"
 #include "steps/camera_info.hpp"
 #include "steps/feature_extraction.hpp"
 #include "steps/imu_data_loading.hpp"
@@ -15,6 +16,30 @@
 #include "io.hpp"
 
 namespace reprojection::application {
+
+namespace {
+
+auto const log{logging::Get("application")};
+
+// Every configured sensor needs data. We check this before anything is written to the database.
+void CheckSensorData(Sensors const& sensors, ImageInputs const& image_inputs,
+                     std::optional<ImuInput> const& imu_input) {
+    std::vector<std::string> missing;
+    std::ranges::copy_if(sensors.camera_names, std::back_inserter(missing),
+                         [&image_inputs](auto const& name) { return not image_inputs.contains(name); });
+    if (sensors.imu_name and not imu_input) {
+        missing.push_back(*sensors.imu_name);
+    }
+
+    if (not std::empty(missing)) {
+        auto const error{
+            logging::ToOneLineJson({{"msg", "No data provided for configured sensors"}, {"sensors", missing}})};
+        log->error(error);
+        throw std::runtime_error(error);
+    }
+}
+
+}  // namespace
 
 std::optional<AppArgs> ParseArgs(int const argc, char const* const argv[]) {
     auto const paths{ParseCommandLineInput(argc, argv)};
@@ -58,6 +83,8 @@ Sensors ParseSensors(toml::table const& cfg_table) {
 }
 
 void Calibrate(AppArgs const& args, ImageInputs const& image_inputs, std::optional<ImuInput> const& imu_input) {
+    CheckSensorData(ParseSensors(args.config), image_inputs, imu_input);
+
     steps::CalibrationContext const context{steps::InitializeCalibration(args.config, args.db)};
 
     toml::table const calib_result{RunCalibration(context, image_inputs, imu_input, args.db)};

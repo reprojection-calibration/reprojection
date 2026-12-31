@@ -60,11 +60,18 @@ TEST(ApplicationReprojectionCalibration, TestParseSensors) {
     EXPECT_EQ(*sensors.imu_name, "/imu0");
 }
 
-TEST(ApplicationReprojectionCalibration, TestCalibrateMissingImuInput) {
+TEST(ApplicationReprojectionCalibration, TestCalibrateMissingSensorData) {
     auto db{database::OpenCalibDb(":memory:", true)};
     application::AppArgs const args{"", toml::parse(testing_utilities::calibration_config), db, ""};
 
-    EXPECT_THROW(application::Calibrate(args, {}, std::nullopt), std::runtime_error);
+    // The test configuration has two cameras and an imu, but we only provide data for the first camera.
+    try {
+        application::Calibrate(args, {{"/cam0/image_raw", {}}}, std::nullopt);
+        FAIL();  // LCOV_EXCL_LINE
+    } catch (std::runtime_error const& e) {
+        EXPECT_STREQ(e.what(),
+                     R"({"msg":"No data provided for configured sensors","sensors":["/cam1/image_raw","/imu0"]})");
+    }
 }
 
 TEST(ApplicationReprojectionCalibration, TestCalibrate) {
