@@ -13,7 +13,7 @@ using namespace reprojection;
 
 static constexpr std::string_view gt_result{R"(
         [workflow1]
-        type = "cam"
+        type = "mono"
 
         [workflow1.cam0]
         sensor_id = "/cam0/image_raw"

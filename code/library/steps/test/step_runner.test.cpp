@@ -29,7 +29,7 @@ TEST(StepsStepRunner, TestExampleStep) {
 
     AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, "")};
     database::AssetGroupInsert(db.get(), {asset_id});
-    WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::CamImu, {asset_id})};
+    WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::VisualInertial, {asset_id})};
 
     ExampleStep step{asset_id};
     StepId result{steps::RunStep<ExampleStep>(workflow_id, step, db)};
@@ -70,7 +70,7 @@ TEST(StepsStepRunner, TestExecutionFailCleanUp) {
 
     AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, "")};
     database::AssetGroupInsert(db.get(), {asset_id});
-    WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::CamImu, {asset_id})};
+    WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::VisualInertial, {asset_id})};
 
     ExampleStepThrow step{asset_id};
     EXPECT_THROW(steps::RunStep<ExampleStepThrow>(workflow_id, step, db), std::runtime_error);

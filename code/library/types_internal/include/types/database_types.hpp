@@ -70,15 +70,15 @@ inline std::string ToString(AssetType const data) {
     }
 }
 
-enum class WorkflowType { Cam, CamImu, MultiCam };
+enum class WorkflowType { Mono, Stereo, VisualInertial };
 
 inline std::string ToString(WorkflowType const data) {
-    if (data == WorkflowType::Cam) {
-        return "cam";
-    } else if (data == WorkflowType::CamImu) {
-        return "cam_imu";
-    } else if (data == WorkflowType::MultiCam) {  // LCOV_EXCL_LINE
-        return "multi_cam";                       // LCOV_EXCL_LINE
+    if (data == WorkflowType::Mono) {
+        return "mono";
+    } else if (data == WorkflowType::Stereo) {
+        return "stereo";
+    } else if (data == WorkflowType::VisualInertial) {
+        return "visual_inertial";
     } else {
         throw std::runtime_error("LIBRARY IMPLEMENTATION ERROR - Unknown WorkflowType");  // LCOV_EXCL_LINE
     }
@@ -140,8 +140,8 @@ struct Asset {
 // TODO(Jack): Should we formalize the idea of "stages"? We kind of do it in the terminal logging from the application
 // but the formal concept of a stage does not exist. But what is apparent is that we need some way to represent related
 // bundles of steps.
-// NOTE(Jack): These are all the steps required to do the cam-imu extrinsic calibration. It is not clear that this is
-// the best abstraction to also support the multicam workflow.
+// NOTE(Jack): These are all the steps required to do the visual-inertial extrinsic calibration. It is not clear that
+// this is the best abstraction to also support the stereo workflow.
 struct CamStageIds {
     AssetId asset_id;
     StepId camera_info_id;

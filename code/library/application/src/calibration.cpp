@@ -44,14 +44,14 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
 
     std::vector<ExtrinsicResult> extrinsics;
 
-    bool const is_multicam{std::size(context.assets.cameras) > 1};
+    bool const is_stereo{std::size(context.assets.cameras) > 1};
 
-    // ERROR(Jack): What happens if it's a mono-camera setup and the stereo_rig_opt_id is never set??? We need to handle
+    // ERROR(Jack): What happens if it's a mono setup and the stereo_rig_opt_id is never set??? We need to handle
     // the identity case better! We currently handle this manually in VisualInertialOpt() but that solution does not
     // scale!
     StepId stereo_rig_opt_id{-1};
-    if (is_multicam) {
-        log->info(logging::ToOneLineJson({{"stage", "multi_cam"}, {"assets", context.assets.cameras}}));
+    if (is_stereo) {
+        log->info(logging::ToOneLineJson({{"stage", "stereo"}, {"assets", context.assets.cameras}}));
 
         steps::StereoRigInit const stereo_rig_init{cam0.asset_id, context.application.approx_sync_delta_ns, cam_stages,
                                                    db};
@@ -70,7 +70,7 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
             extrinsics.push_back({stereo_rig_opt_id, cam_i.asset_id, cam0.asset_id});
         }
 
-        // TODO(Jack): Should we be using the rig poses here for the cam-imu extrinsic calibration? I think so.
+        // TODO(Jack): Should we be using the rig poses here for the visual-inertial extrinsic calibration? I think so.
     }
 
     // TODO(Jack): Find a way to get this to run in a unit test! I think we could do this with the data generation
@@ -81,7 +81,7 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
         auto const imu_id{context.assets.imu->id};
         // WARN(Jack): Again hardcoding here that the first camera is the reference camera!
         log->info(logging::ToOneLineJson(
-            {{"stage", "cam_imu"},
+            {{"stage", "visual_inertial"},
              {"assets", logging::Json::array({context.assets.cameras.front(), *context.assets.imu})}}));
 
         steps::ImuDataLoading const imu_data_loading_step{imu_id, imu_input->signature, imu_input->source};
@@ -116,7 +116,7 @@ std::vector<CamStageIds> CamStages(steps::CalibrationContext const& context, Ste
                                    ImageInputs const& image_inputs, SqlitePtr const db) {
     std::vector<CamStageIds> camera_calibrations;
     for (auto const& camera : context.assets.cameras) {
-        log->info(logging::ToOneLineJson({{"stage", "single_cam"}, {"asset", camera}}));
+        log->info(logging::ToOneLineJson({{"stage", "mono"}, {"asset", camera}}));
 
         // NOTE(Jack): The first image in the sampler will get used by the camera info step, and be written to the
         // database as a reference image. I believe that this image is then gone from the image sampler and will not

@@ -44,7 +44,7 @@ VisualInertialOpt::VisualInertialOpt(AssetId const imu_id, StepId const imu_data
             ValueOrThrow(database::IntrinsicSelect(db.get(), cam_i.bundle_adjustment_id, cam_i.asset_id))};
         auto const targets{database::TargetsSelect(db.get(), cam_i.targets_id, cam_i.asset_id)};
 
-        // WARN(Jack): This is a super hack! What this does is protect us against the monocular camera case where the
+        // WARN(Jack): This is a super hack! What this does is protect us against the mono case where the
         // 'stereo_rig_opt_id' is not actually initialized. We need a better programmatic way to deal with this. This
         // hack here does not scale or cover the case one day when we actually support rig/cam0 non-identity extrinsics.
         Extrinsic extrinsic;

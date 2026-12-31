@@ -29,7 +29,7 @@ int main(int argc, char* argv[]) {
                                             {"num_cameras", std::size(sensors.camera_names)},
                                             {"imu", sensors.imu_name.has_value()},
                                             {"msg",
-                                             "The video-file application is only suitable for monocular camera "
+                                             "The video-file application is only suitable for mono "
                                              "calibration (i.e. only '[cam0]'). Please "
                                              "remove any additional cameras or IMU from the configuration file."}}));
 

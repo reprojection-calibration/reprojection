@@ -69,23 +69,23 @@ TEST(DatabaseCalibDb, TestGetOrCreateWorkflow) {
     database::AssetGroupInsert(db.get(), {asset_id_1});
 
     // Repeated insert with matching name and hash is no problem!
-    WorkflowId result{database::GetOrCreateWorkflow(db.get(), WorkflowType::Cam, {asset_id_1})};
+    WorkflowId result{database::GetOrCreateWorkflow(db.get(), WorkflowType::Mono, {asset_id_1})};
     EXPECT_EQ(result, WorkflowId{1});
 
     // Return the ID if you try to insert the same workflow again.
-    result = database::GetOrCreateWorkflow(db.get(), WorkflowType::Cam, {asset_id_1});
+    result = database::GetOrCreateWorkflow(db.get(), WorkflowType::Mono, {asset_id_1});
     EXPECT_EQ(result, WorkflowId{1});
 
     // Inserting another workflow increments the workflow counter.
     AssetId const asset_id_2{database::GetOrCreateAsset(db.get(), AssetType::Camera, "cam_yyy")};
     database::AssetGroupInsert(db.get(), {asset_id_1, asset_id_2});
 
-    result = database::GetOrCreateWorkflow(db.get(), WorkflowType::CamImu, {asset_id_1, asset_id_2});
+    result = database::GetOrCreateWorkflow(db.get(), WorkflowType::VisualInertial, {asset_id_1, asset_id_2});
     EXPECT_EQ(result, WorkflowId{2});
 
     // Add the same asset(s) but to another workflow type. I am still debating if we should make the asset group UNIQUE
     // in an of its itself, but for now the only uniqueness constraint is on the workflow type AND asset group.
-    result = database::GetOrCreateWorkflow(db.get(), WorkflowType::CamImu, {asset_id_1});
+    result = database::GetOrCreateWorkflow(db.get(), WorkflowType::VisualInertial, {asset_id_1});
     EXPECT_EQ(result, WorkflowId{3});
 }
 
@@ -106,7 +106,7 @@ TEST(DatabaseCalibDb, TestStepWorkflowState) {
 
     AssetId const asset_id{database::GetOrCreateAsset(db.get(), AssetType::Camera, "")};
     database::AssetGroupInsert(db.get(), {asset_id});
-    auto const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::Cam, {asset_id})};
+    auto const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::Mono, {asset_id})};
 
     // Create and finalize a step
     auto step_id{database::GetOrCreateStep(db.get(), StepType::CameraInfo, "").first};

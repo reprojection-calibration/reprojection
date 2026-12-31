@@ -26,8 +26,9 @@ struct VisualInertialInit {
     // actually used for any functional purpose besides that.
     ImuSamples imu_data_;
     AssetId cam_id_;
-    // NOTE(Jack): To actually just initialize the cam-imu extrinsics we actually only need the orientation component of
-    // the spline, but its easier to construct the entire spline as this fits better with out existing code semantics.
+    // NOTE(Jack): To actually just initialize the visual-inertial extrinsics we actually only need the orientation
+    // component of the spline, but its easier to construct the entire spline as this fits better with out existing code
+    // semantics.
     // TODO(Jack): Are there any problems with having this be a unique pointer? Is there any reason not just to give
     // spline a default constructor?
     std::unique_ptr<spline::Se3Spline> spline_;

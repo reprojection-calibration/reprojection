@@ -8,9 +8,9 @@
 using namespace reprojection;
 
 TEST(LoggingLogging, TestToOneLineJson) {
-    std::string const result{logging::ToOneLineJson({{"stage", "single_cam"}, {"msg", "it's \"quoted\""}})};
+    std::string const result{logging::ToOneLineJson({{"stage", "mono"}, {"msg", "it's \"quoted\""}})};
 
-    EXPECT_EQ(result, R"({"stage":"single_cam","msg":"it's \"quoted\""})");
+    EXPECT_EQ(result, R"({"stage":"mono","msg":"it's \"quoted\""})");
 }
 
 TEST(LoggingLogging, TestToOneLineJsonInvalidUtf8) {

@@ -62,7 +62,7 @@ toml::table CalibrationToml(steps::CalibrationContext const& context, std::vecto
     }
 
     // ERROR(Jack): All calibrations currently use the same workflow type, see steps::CreateCalibrationContext().
-    toml::table workflow{{"type", ToString(WorkflowType::Cam)}};
+    toml::table workflow{{"type", ToString(WorkflowType::Mono)}};
 
     for (size_t i{0}; i < std::size(cam_stages); ++i) {
         auto const& camera{context.assets.cameras[i]};

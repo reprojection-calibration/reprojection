@@ -24,7 +24,7 @@ CalibrationContext InitializeCalibration(toml::table const& cfg_table, SqlitePtr
 CalibrationContext CreateCalibrationContext(config::Config::Application const& application,
                                             CalibrationAssets const& assets, SqlitePtr const db) {
     InsertAssetGroups(assets, db);
-    WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::Cam, assets.All())};
+    WorkflowId const workflow_id{database::GetOrCreateWorkflow(db.get(), WorkflowType::Mono, assets.All())};
 
     return {application, assets, workflow_id};
 }
@@ -66,7 +66,7 @@ void InsertAssetGroups(CalibrationAssets const& assets, SqlitePtr const db) {
         database::AssetGroupInsert(db.get(), {asset_id});
     }
 
-    // Add the entire camera group and all camera pairs - used in cam-cam extrinsic initialization (at minimum).
+    // Add the entire camera group and all camera pairs - used in stereo extrinsic initialization (at minimum).
     database::AssetGroupInsert(db.get(), assets.AllCameras());
     for (auto const& camera_id_b : assets.cameras | std::views::drop(1)) {
         // WARN(Jack): Hardcoded importance of the first camera!
