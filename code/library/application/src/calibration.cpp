@@ -42,10 +42,9 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
 
     bool const is_stereo{std::size(context.assets.cameras) > 1};
 
-    // ERROR(Jack): What happens if it's a mono setup and the stereo_rig_opt_id is never set??? We need to handle
-    // the identity case better! We currently handle this manually in VisualInertialOpt() but that solution does not
-    // scale!
-    StepId stereo_rig_opt_id{-1};
+    // NOTE(Jack): The step which has the final extrinsics of all cameras. For one camera that is its bundle adjustment,
+    // which writes the identity, and for multiple cameras it is the stereo optimization.
+    StepId cam_extrinsics_id{cam0.bundle_adjustment_id};
     if (is_stereo) {
         log->info(logging::ToOneLineJson({{"stage", "stereo"}, {"assets", context.assets.cameras}}));
 
@@ -59,7 +58,7 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
                                                  context.application.threads,
                                                  context.application.approx_sync_delta_ns,
                                                  db};
-        stereo_rig_opt_id = RunStep<steps::StereoRigOpt>(context.workflow_id, stereo_rig_opt, db);
+        cam_extrinsics_id = RunStep<steps::StereoRigOpt>(context.workflow_id, stereo_rig_opt, db);
 
         // TODO(Jack): Should we be using the rig poses here for the visual-inertial extrinsic calibration? I think so.
     }
@@ -90,7 +89,7 @@ toml::table RunCalibration(steps::CalibrationContext const& context, ImageInputs
                                               cam_stages,
                                               spline_init_id,
                                               vi_init_id,
-                                              stereo_rig_opt_id,
+                                              cam_extrinsics_id,
                                               context.application.threads,
                                               db};
         steps::RunStep<steps::VisualInertialOpt>(context.workflow_id, vi_opt, db);

@@ -21,7 +21,7 @@ using VisualInertial = optimization::VisualInertial;
 
 VisualInertialOpt::VisualInertialOpt(AssetId const imu_id, StepId const imu_data_id, AssetId const cam0_id,
                                      std::vector<CamStageIds> const& cams, StepId const spline_id,
-                                     StepId const vi_extrinsic_init_id, StepId const stereo_rig_opt_id,
+                                     StepId const vi_extrinsic_init_id, StepId const cam_extrinsics_id,
                                      int const num_threads, SqlitePtr const db)
     : imu_id_{imu_id},
       imu_data_id_{imu_data_id},
@@ -44,18 +44,8 @@ VisualInertialOpt::VisualInertialOpt(AssetId const imu_id, StepId const imu_data
         auto const intrinsic{
             ValueOrThrow(database::IntrinsicSelect(db.get(), cam_i.bundle_adjustment_id, cam_i.asset_id))};
         auto const targets{database::TargetsSelect(db.get(), cam_i.targets_id, cam_i.asset_id)};
-
-        // WARN(Jack): This is a super hack! What this does is protect us against the mono case where the
-        // 'stereo_rig_opt_id' is not actually initialized. We need a better programmatic way to deal with this. This
-        // hack here does not scale or cover the case one day when we actually support rig/cam0 non-identity extrinsics.
-        Extrinsic extrinsic;
-        if (cam_i.asset_id == cam0_id_) {
-            extrinsic = Extrinsic(cam_i.asset_id, cam0_id_, Array6d::Zero());
-        } else {
-            // LCOV_EXCL_START
-            extrinsic = ValueOrThrow(database::ExtrinsicSelect(db.get(), stereo_rig_opt_id, cam_i.asset_id, cam0_id_));
-            // LCOV_EXCL_STOP
-        }
+        auto const extrinsic{
+            ValueOrThrow(database::ExtrinsicSelect(db.get(), cam_extrinsics_id, cam_i.asset_id, cam0_id_))};
 
         ba_input_.emplace_back(
             CameraProblemInput{cam_i.asset_id, camera_info, intrinsic, targets, extrinsic.se3_a_b, false, false});
